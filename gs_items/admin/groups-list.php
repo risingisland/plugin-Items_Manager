@@ -9,7 +9,7 @@ $groups = gsi_get_groups();
 <div id="gsi-app">
 
 <link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/admin.css">
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="<?= GSI_PLUGIN_URL ?>assets/js/Sortable.min.js"></script>
 
 <div class="gsi-toast" id="gsi-toast"></div>
 

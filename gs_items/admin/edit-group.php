@@ -14,8 +14,8 @@ $image_side = $group['image_side'] ?? 'left';
 <div id="gsi-app">
 
 <link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/admin.css">
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tiny-editor@0.5.0/dist/bundle.js"></script>
+<script src="<?= GSI_PLUGIN_URL ?>assets/js/Sortable.min.js"></script>
+<script src="<?= GSI_PLUGIN_URL ?>assets/js/tiny-editor-bundle.js"></script>
 
 <div class="gsi-toast" id="gsi-toast"></div>
 

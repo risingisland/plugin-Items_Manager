@@ -444,11 +444,11 @@ function gsi_enqueue_assets() {
 	if ($done) return;
 	$done = true;
 	?>
-	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/css/splide.min.css">
-	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox/dist/css/glightbox.min.css">
+	<link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/splide.min.css">
+	<link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/glightbox.min.css">
 	<link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/frontend.css">
-	<script src="https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/js/splide.min.js" defer></script>
-	<script src="https://cdn.jsdelivr.net/npm/glightbox/dist/js/glightbox.min.js" defer></script>
+	<script src="<?= GSI_PLUGIN_URL ?>assets/js/splide.min.js" defer></script>
+	<script src="<?= GSI_PLUGIN_URL ?>assets/js/glightbox.min.js" defer></script>
 	<script>
 	document.addEventListener('DOMContentLoaded', function() {
 		document.querySelectorAll('.gsi-item .splide').forEach(function(el) {
