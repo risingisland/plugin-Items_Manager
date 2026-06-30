@@ -34,7 +34,7 @@ register_plugin(
 
 add_action('pages-sidebar', 'createSideMenu', array(
 	GSI_SLUG,
-	'Items Manager <svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;" width="22" height="22" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none" /><path fill="#0094f0" d="M8 3a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 9a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-3a3 3 0 0 1 3-3zm10-9a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 11a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3v-1a3 3 0 0 1 3-3z" /></svg>',
+	i18n_r('gs_items/lang_GS_Items') . ' <svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;" width="22" height="22" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none" /><path fill="#0094f0" d="M8 3a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 9a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-3a3 3 0 0 1 3-3zm10-9a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 11a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3v-1a3 3 0 0 1 3-3z" /></svg>',
 	'?id=' . GSI_SLUG
 ));
 
@@ -387,7 +387,7 @@ function gsi_render_item($item, $images, $layout, $group_image_side) {
 	$item_id	= (int)$item['id'];
 	$has_images = !empty($images);
 	$link_url   = gsi_item_link_url($item);
-	$link_label = $item['link_label'] !== '' ? htmlspecialchars($item['link_label']) : 'More info';
+	$link_label = $item['link_label'] !== '' ? htmlspecialchars($item['link_label']) : i18n_r('gs_items/lang_More_Info');
 	$is_special = (int)$item['is_special'];
 	$splide_id  = 'gsi-splide-' . $item_id;
 
@@ -495,7 +495,7 @@ function gsi_handle_ajax($action) {
 			$description = trim($_POST['description']			?? '');
 			$layout	  = in_array($_POST['layout'] ?? '', ['full','half','third']) ? $_POST['layout'] : 'half';
 			$image_side  = ($_POST['image_side'] ?? 'left') === 'right' ? 'right' : 'left';
-			if (!$name) { echo json_encode(['ok'=>false,'msg'=>'Name is required']); exit; }
+			if (!$name) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Name_Req')]); exit; }
 			$db   = gsi_db();
 			$slug = gsi_unique_slug($name, $id);
 			if ($id) {
@@ -564,10 +564,10 @@ function gsi_handle_ajax($action) {
 			$link_label  = trim(strip_tags($_POST['link_label'] ?? ''));
 			$is_special  = empty($_POST['is_special']) ? 0 : 1;
 			$image_side  = in_array($_POST['image_side'] ?? '', ['left','right']) ? $_POST['image_side'] : '';
-			if (!$title)	{ echo json_encode(['ok'=>false,'msg'=>'Title is required']); exit; }
-			if (!$group_id) { echo json_encode(['ok'=>false,'msg'=>'Group is required']); exit; }
+			if (!$title)	{ echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Title_Req')]); exit; }
+			if (!$group_id) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Group_Req')]); exit; }
 			if ($link_type === 'external' && $link_url !== '' && !filter_var($link_url, FILTER_VALIDATE_URL)) {
-				echo json_encode(['ok'=>false,'msg'=>'Invalid URL']); exit;
+				echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Invalid_URL')]); exit;
 			}
 			$db = gsi_db();
 			if ($id) {
@@ -633,11 +633,11 @@ function gsi_handle_ajax($action) {
 			$filename = str_replace('\\', '/', $_POST['filename'] ?? '');
 			$filename = preg_replace('/\.\.+/', '', $filename);
 			$filename = trim($filename, '/');
-			if (!$item_id || !$filename) { echo json_encode(['ok'=>false,'msg'=>'Missing data']); exit; }
+			if (!$item_id || !$filename) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Missing_Data')]); exit; }
 			$allowed = ['jpg','jpeg','png','gif','webp'];
 			$ext	 = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-			if (!in_array($ext, $allowed)) { echo json_encode(['ok'=>false,'msg'=>'Invalid file type']); exit; }
-			if (!file_exists(GSI_UPLOAD_DIR . $filename)) { echo json_encode(['ok'=>false,'msg'=>'File not found']); exit; }
+			if (!in_array($ext, $allowed)) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Invalid_File')]); exit; }
+			if (!file_exists(GSI_UPLOAD_DIR . $filename)) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_File_Not_Found')]); exit; }
 			$url  = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $filename)));
 			$db   = gsi_db();
 			$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_images WHERE item_id=" . $item_id) + 1;
@@ -653,18 +653,18 @@ function gsi_handle_ajax($action) {
 		case 'upload_image': {
 			// Upload a new image directly to GS uploads folder
 			$item_id = (int)($_POST['item_id'] ?? 0);
-			if (!$item_id) { echo json_encode(['ok'=>false,'msg'=>'No item ID']); exit; }
-			if (empty($_FILES['image'])) { echo json_encode(['ok'=>false,'msg'=>'No file uploaded']); exit; }
+			if (!$item_id) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_No_Item_ID')]); exit; }
+			if (empty($_FILES['image'])) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_No_File')]); exit; }
 			$file	= $_FILES['image'];
 			$allowed_mime = ['image/jpeg','image/png','image/gif','image/webp'];
 			$mime		 = mime_content_type($file['tmp_name']);
-			if (!in_array($mime, $allowed_mime)) { echo json_encode(['ok'=>false,'msg'=>'File type not allowed']); exit; }
-			if ($file['size'] > 5 * 1024 * 1024) { echo json_encode(['ok'=>false,'msg'=>'File exceeds 5MB']); exit; }
+			if (!in_array($mime, $allowed_mime)) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_File_Type')]); exit; }
+			if ($file['size'] > 5 * 1024 * 1024) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_File_Size')]); exit; }
 			$ext	  = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 			$safe_ext = in_array($ext, ['jpg','jpeg','png','gif','webp']) ? $ext : 'jpg';
 			$filename = 'gsi_' . $item_id . '_' . uniqid() . '.' . $safe_ext;
 			$dest	 = GSI_UPLOAD_DIR . $filename;
-			if (!move_uploaded_file($file['tmp_name'], $dest)) { echo json_encode(['ok'=>false,'msg'=>'Upload failed — check permissions']); exit; }
+			if (!move_uploaded_file($file['tmp_name'], $dest)) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Upload')]); exit; }
 			$db  = gsi_db();
 			$max = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_images WHERE item_id=" . $item_id) + 1;
 			$stmt = $db->prepare("INSERT INTO gsi_images (item_id,filename,sort_order) VALUES (:iid,:fn,:so)");
@@ -737,7 +737,7 @@ function gsi_handle_ajax($action) {
 		}
 
 		default:
-			echo json_encode(['ok'=>false,'msg'=>'Unknown action']);
+			echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Unknown')]);
 			exit;
 	}
 }

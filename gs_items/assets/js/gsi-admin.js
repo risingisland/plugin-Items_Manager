@@ -23,8 +23,9 @@ function gsiConfirm(title, msg, cb) {
 	document.getElementById('gsi-confirm-bg').style.display  = 'flex';
 	_confirmCb = cb;
 	document.getElementById('gsi-confirm-ok').onclick = function() {
+		const cb = _confirmCb;
 		gsiConfirmCancel();
-		if (_confirmCb) _confirmCb();
+		if (cb) cb();
 	};
 }
 function gsiConfirmCancel() {
@@ -68,7 +69,7 @@ document.addEventListener('DOMContentLoaded', function() {
 			onEnd: function() {
 				var order = Array.from(itemSortEl.querySelectorAll('.gsi-item-row')).map(function(el){ return el.dataset.id; });
 				fetch(GSI_AJAX + 'reorder_items', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'order='+encodeURIComponent(JSON.stringify(order))})
-				.then(function(r){ return r.json(); }).then(function(d){ if(d.ok) gsiToast('Order saved','ok'); });
+				.then(function(r){ return r.json(); }).then(function(d){ if(d.ok) gsiToast(LANG.lang_js_Order_Saved,'ok'); });
 			}
 		});
 	}
@@ -88,36 +89,36 @@ function gsiSaveGroup() {
 	var sideEl	 = document.querySelector('input[name="gsi_image_side"]:checked');
 	var layout	 = layoutEl ? layoutEl.value : 'half';
 	var image_side = sideEl   ? sideEl.value   : 'left';
-	if (!name) { gsiToast('Group name is required', 'err'); return; }
+	if (!name) { gsiToast(LANG.lang_js_Group_Name_Req, 'err'); return; }
 	var btn = document.getElementById('gsi-save-group-btn');
-	btn.disabled = true; btn.textContent = 'Saving\u2026';
+	btn.disabled = true; btn.textContent = LANG.lang_js_Saving;
 	fetch(GSI_AJAX + 'save_group', {method:'POST', body: new URLSearchParams({id: GSI_GROUP_ID||0, name: name, description: desc, layout: layout, image_side: image_side})})
 	.then(function(r){ return r.json(); }).then(function(d) {
 		btn.disabled = false;
-		btn.textContent = 'Save Changes';
+		btn.textContent = LANG.lang_js_Save_Changes;
 		if (d.ok) {
-			gsiToast('Group saved', 'ok');
+			gsiToast(LANG.lang_js_Group_Saved, 'ok');
 			if (!GSI_GROUP_ID) {
 				window.location = '?id=gs_items&gsi_view=edit_group&group_id=' + d.id;
 			} else {
 				document.getElementById('gsi-group-slug').value = d.slug;
 			}
 		} else {
-			gsiToast(d.msg || 'Save failed', 'err');
+			gsiToast(d.msg || LANG.lang_js_Save_Failed, 'err');
 		}
 	});
 }
 
 // ── Delete item ────────────────────────────────────────────────────────────────
 function gsiDeleteItem(id, name) {
-	gsiConfirm('Delete Item', 'Delete "'+name+'"? This cannot be undone.', function() {
+	gsiConfirm(LANG.lang_js_Delete_Item, name + ': ' + LANG.lang_js_Delete_Item_Msg, function() {
 		fetch(GSI_AJAX+'delete_item', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'id='+id})
 		.then(function(r){ return r.json(); }).then(function(d) {
 			if (d.ok) {
 				var row = document.querySelector('.gsi-item-row[data-id="'+id+'"]');
 				if (row) { row.style.opacity='0'; row.style.transition='opacity .3s'; setTimeout(function(){ row.remove(); },300); }
-				gsiToast('Item deleted','ok');
-			} else gsiToast('Delete failed','err');
+				gsiToast(LANG.lang_js_Item_Deleted,'ok');
+			} else gsiToast(LANG.lang_js_Delete_Failed,'err');
 		});
 	});
 }
@@ -130,8 +131,8 @@ var _uploadSort = null;
 
 function gsiItemModalOpen(itemId, groupId, groupLayout) {
 	var body = document.getElementById('gsi-item-modal-body');
-	document.getElementById('gsi-item-modal-title').textContent = itemId ? 'Edit Item' : 'Add Item';
-	body.innerHTML = '<div class="gsi-loading">Loading\u2026</div>';
+	document.getElementById('gsi-item-modal-title').textContent = itemId ? LANG.lang_js_Edit_Item : LANG.lang_js_Add_Item;
+	body.innerHTML = '<div class="gsi-loading">'+LANG.lang_js_Loading+'</div>';
 	document.getElementById('gsi-item-modal-bg').style.display = 'flex';
 
 	var loadPages = _gsiPages
@@ -177,52 +178,52 @@ function gsiItemForm(item, groupId, groupLayout, pages) {
 	});
 
 	var imageCards = (v.images||[]).map(function(img) {
-		return '<div class="gsi-img-card" data-img-id="'+img.id+'"><img src="'+gsiEsc(img.url)+'" alt=""><button class="gsi-img-del" onclick="gsiDeleteImage('+img.id+',this)" title="Remove">\u2715</button></div>';
+		return '<div class="gsi-img-card" data-img-id="'+img.id+'"><img src="'+gsiEsc(img.url)+'" alt=""><button class="gsi-img-del" onclick="gsiDeleteImage('+img.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button></div>';
 	}).join('');
 
 	var imgSideHtml = '';
 	if (groupLayout === 'full') {
-		imgSideHtml = '<div class="gsi-field"><label>Image Position <span class="gsi-field-hint">overrides group default for this item</span></label>'
+		imgSideHtml = '<div class="gsi-field"><label>'+LANG.lang_js_Image_Pos+' <span class="gsi-field-hint">'+LANG.lang_js_Image_Pos_Hint+'</span></label>'
 			+'<div class="gsi-radio-row">'
-			+'<label class="gsi-radio-opt'+(itemSide===''?' active':'')+'"><input type="radio" name="gsi_item_side" value="" '+(itemSide===''?'checked':'')+'>Use group default</label>'
-			+'<label class="gsi-radio-opt'+(itemSide==='left'?' active':'')+'"><input type="radio" name="gsi_item_side" value="left" '+(itemSide==='left'?'checked':'')+'><svg width="40" height="22" viewBox="0 0 40 22"><rect x=".5" y=".5" width="39" height="21" rx="2.5" fill="#f8faff" stroke="#c7d7fb" stroke-width="1"/><rect x="2" y="2" width="14" height="18" rx="1.5" fill="#c7d7fb"/><rect x="18" y="4" width="19" height="4" rx="1" fill="#2764e7" opacity=".6"/></svg>Image left</label>'
-			+'<label class="gsi-radio-opt'+(itemSide==='right'?' active':'')+'"><input type="radio" name="gsi_item_side" value="right" '+(itemSide==='right'?'checked':'')+'><svg width="40" height="22" viewBox="0 0 40 22"><rect x=".5" y=".5" width="39" height="21" rx="2.5" fill="#f8faff" stroke="#c7d7fb" stroke-width="1"/><rect x="24" y="2" width="14" height="18" rx="1.5" fill="#c7d7fb"/><rect x="3" y="4" width="19" height="4" rx="1" fill="#2764e7" opacity=".6"/></svg>Image right</label>'
+			+'<label class="gsi-radio-opt'+(itemSide===''?' active':'')+'"><input type="radio" name="gsi_item_side" value="" '+(itemSide===''?'checked':'')+'>'+LANG.lang_js_Use_Group_Default+'</label>'
+			+'<label class="gsi-radio-opt'+(itemSide==='left'?' active':'')+'"><input type="radio" name="gsi_item_side" value="left" '+(itemSide==='left'?'checked':'')+'><svg width="40" height="22" viewBox="0 0 40 22"><rect x=".5" y=".5" width="39" height="21" rx="2.5" fill="#f8faff" stroke="#c7d7fb" stroke-width="1"/><rect x="2" y="2" width="14" height="18" rx="1.5" fill="#c7d7fb"/><rect x="18" y="4" width="19" height="4" rx="1" fill="#2764e7" opacity=".6"/></svg>'+LANG.lang_js_Image_Left+'</label>'
+			+'<label class="gsi-radio-opt'+(itemSide==='right'?' active':'')+'"><input type="radio" name="gsi_item_side" value="right" '+(itemSide==='right'?'checked':'')+'><svg width="40" height="22" viewBox="0 0 40 22"><rect x=".5" y=".5" width="39" height="21" rx="2.5" fill="#f8faff" stroke="#c7d7fb" stroke-width="1"/><rect x="24" y="2" width="14" height="18" rx="1.5" fill="#c7d7fb"/><rect x="3" y="4" width="19" height="4" rx="1" fill="#2764e7" opacity=".6"/></svg>'+LANG.lang_js_Image_Right+'</label>'
 			+'</div></div>';
 	}
 
 	return '<div class="gsi-item-form" data-item-id="'+(v.id||0)+'" data-group-id="'+groupId+'" data-group-layout="'+groupLayout+'">'
 		+'<div class="gsi-modal-form-grid">'
-		+'<div class="gsi-field"><label>Title <span class="gsi-req">*</span></label><input type="text" id="gsi-item-title" value="'+gsiEsc(v.title||'')+'" placeholder="Item title" autofocus></div>'
-		+'<div class="gsi-field gsi-field-check" style="padding-top:1.6rem"><label class="gsi-check-label"><input type="checkbox" id="gsi-item-special" '+isSpecial+'> Mark as <strong><svg style="vertical-align:middle;" width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg> Special</strong></label>'
-		+'<p class="gsi-field-hint" style="margin:.3rem 0 0 1.5rem">Shown in {gs_items_specials}</p></div>'
+		+'<div class="gsi-field"><label>Title <span class="gsi-req">*</span></label><input type="text" id="gsi-item-title" value="'+gsiEsc(v.title||'')+'" placeholder="'+LANG.lang_js_Item_Title_Ph+'" autofocus></div>'
+		+'<div class="gsi-field gsi-field-check" style="padding-top:1.6rem"><label class="gsi-check-label"><input type="checkbox" id="gsi-item-special" '+isSpecial+'> '+LANG.lang_js_Mark_Special+'</label>'
+		+'<p class="gsi-field-hint" style="margin:.3rem 0 0 1.5rem">'+LANG.lang_js_Special_Hint+'</p></div>'
 		+'</div>'
-		+'<div class="gsi-field"><label>Description</label>'
+		+'<div class="gsi-field"><label>'+LANG.lang_js_Description+'</label>'
 		+'<div id="gsi-item-desc" data-tiny-editor data-formatblock="no" data-fontname="no" class="gsi-tiny-editor">'+( v.description||'')+'</div>'
 		+'</div>'
 		+'<div class="gsi-field"><label>Link</label>'
 		+'<div class="gsi-link-type-tabs">'
-		+'<button type="button" class="gsi-link-tab '+(linkType==='none'?'active':'')+'" data-type="none" onclick="gsiLinkTab(\'none\')">No link</button>'
-		+'<button type="button" class="gsi-link-tab '+(linkType==='internal'?'active':'')+'" data-type="internal" onclick="gsiLinkTab(\'internal\')">Internal page</button>'
-		+'<button type="button" class="gsi-link-tab '+(linkType==='external'?'active':'')+'" data-type="external" onclick="gsiLinkTab(\'external\')">External URL</button>'
+		+'<button type="button" class="gsi-link-tab '+(linkType==='none'?'active':'')+'" data-type="none" onclick="gsiLinkTab(\'none\')">'+LANG.lang_js_No_Link+'</button>'
+		+'<button type="button" class="gsi-link-tab '+(linkType==='internal'?'active':'')+'" data-type="internal" onclick="gsiLinkTab(\'internal\')">'+LANG.lang_js_Internal_Page+'</button>'
+		+'<button type="button" class="gsi-link-tab '+(linkType==='external'?'active':'')+'" data-type="external" onclick="gsiLinkTab(\'external\')">'+LANG.lang_js_External_URL+'</button>'
 		+'</div>'
 		+'<input type="hidden" id="gsi-link-type-val" value="'+linkType+'">'
 		+'<div id="gsi-link-internal" style="display:'+(linkType==='internal'?'':'none')+'" class="gsi-link-panel"><select id="gsi-link-page">'+pageOptions+'</select></div>'
 		+'<div id="gsi-link-external" style="display:'+(linkType==='external'?'':'none')+'" class="gsi-link-panel"><input type="url" id="gsi-link-url" value="'+gsiEsc(linkUrl)+'" placeholder="https://example.com"></div>'
 		+'<div id="gsi-link-label-wrap" style="display:'+(linkType!=='none'?'':'none')+'" class="gsi-link-panel">'
-		+'<label style="display:block;font-size:.8rem;font-weight:600;color:#6b7280;margin:.75rem 0 .3rem">Link label</label>'
-		+'<input type="text" id="gsi-link-label" value="'+gsiEsc(linkLabel)+'" placeholder="More info"></div>'
+		+'<label style="display:block;font-size:.8rem;font-weight:600;color:#6b7280;margin:.75rem 0 .3rem">'+LANG.lang_js_Link_Label+'</label>'
+		+'<input type="text" id="gsi-link-label" value="'+gsiEsc(linkLabel)+'" placeholder="'+LANG.lang_js_Link_Placeholder+'"></div>'
 		+'</div>'
 		+imgSideHtml
-		+'<div class="gsi-field"><label>Images <span class="gsi-field-hint">drag to reorder</span></label>'
+		+'<div class="gsi-field"><label>'+LANG.lang_js_Images+' <span class="gsi-field-hint">'+LANG.lang_js_Images_Hint+'</span></label>'
 		+'<div class="gsi-images-grid" id="gsi-images-grid">'+imageCards+'</div>'
 		+'<button type="button" class="gsi-add-image-btn" onclick="gsiFbOpen()">'
 		+'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>'
-		+'Add Images</button>'
+		+LANG.lang_js_Add_Images+'</button>'
 		+'<div class="gsi-upload-progress" id="gsi-upload-progress" style="display:none"></div>'
 		+'</div>'
 		+'<div class="gsi-modal-footer">'
-		+'<button class="btn btn-ghost" onclick="gsiItemModalClose()">Cancel</button>'
-		+'<button class="btn btn-save" id="gsi-save-item-btn" onclick="gsiSaveItem()">Save Item</button>'
+		+'<button class="btn btn-ghost" onclick="gsiItemModalClose()">'+LANG.lang_js_Cancel+'</button>'
+		+'<button class="btn btn-save" id="gsi-save-item-btn" onclick="gsiSaveItem()">'+LANG.lang_js_Save_Item+'</button>'
 		+'</div>'
 		+'</div>';
 }
@@ -272,7 +273,7 @@ function gsiDeleteImage(id, btn) {
 			setTimeout(function(){ c.remove(); },200);
 		} else {
 			btn.disabled=false;
-			gsiToast('Delete failed','err');
+			gsiToast(LANG.lang_js_Delete_Failed,'err');
 		}
 	});
 }
@@ -295,9 +296,9 @@ function gsiSaveItem() {
 	var isSpecial = specialEl && specialEl.checked ? 1 : 0;
 	var sideEl	= document.querySelector('.gsi-item-form input[name="gsi_item_side"]:checked');
 	var imageSide = sideEl ? sideEl.value : '';
-	if (!title) { gsiToast('Title is required', 'err'); return; }
+	if (!title) { gsiToast(LANG.lang_js_Title_Req, 'err'); return; }
 	var btn = document.getElementById('gsi-save-item-btn');
-	btn.disabled = true; btn.textContent = 'Saving\u2026';
+	btn.disabled = true; btn.textContent = LANG.lang_js_Saving;
 	fetch(GSI_AJAX+'save_item', {method:'POST', body: new URLSearchParams({
 		id:itemId, group_id:groupId, title:title, description:desc,
 		link_type:linkType, link_page:linkPage, link_url:linkUrl,
@@ -309,27 +310,27 @@ function gsiSaveItem() {
 			if (!itemId) {
 				// New item — update the form's item ID so images can be added immediately
 				form.dataset.itemId = d.id;
-				btn.textContent = 'Save Item';
-				gsiToast('Item saved — you can now add images', 'ok');
+				btn.textContent = LANG.lang_js_Save_Item;
+				gsiToast(LANG.lang_js_Item_Saved_Images, 'ok');
 				// Update modal title and show a close+reload button
-				document.getElementById('gsi-item-modal-title').textContent = 'Edit Item';
+				document.getElementById('gsi-item-modal-title').textContent = LANG.lang_js_Edit_Item;
 				var footer = form.querySelector('.gsi-modal-footer');
 				var doneBtn = footer.querySelector('.gsi-done-btn');
 				if (!doneBtn) {
 					doneBtn = document.createElement('button');
 					doneBtn.className = 'btn btn-ghost gsi-done-btn';
-					doneBtn.textContent = 'Done';
+					doneBtn.textContent = LANG.lang_js_Done;
 					doneBtn.onclick = function() { gsiItemModalClose(); setTimeout(function(){ location.reload(); }, 300); };
 					footer.insertBefore(doneBtn, footer.querySelector('.btn-primary'));
 				}
 			} else {
-				gsiToast('Item saved','ok');
+				gsiToast(LANG.lang_js_Item_Saved,'ok');
 				gsiItemModalClose();
 				setTimeout(function(){ location.reload(); },450);
 			}
 		} else {
-			btn.textContent = 'Save Item';
-			gsiToast(d.msg||'Save failed','err');
+			btn.textContent = LANG.lang_js_Save_Item;
+			gsiToast(d.msg||LANG.lang_js_Save_Failed,'err');
 		}
 	});
 }
@@ -343,7 +344,7 @@ var _fbFolder = '';
 function gsiFbOpen() {
 	var form   = document.querySelector('.gsi-item-form');
 	var itemId = parseInt(form ? form.dataset.itemId : '0');
-	if (!itemId) { gsiToast('Save the item first before adding images', 'err'); return; }
+	if (!itemId) { gsiToast(LANG.lang_js_Save_First, 'err'); return; }
 	_fbFolder = '';
 	document.getElementById('gsi-filebrowser-bg').style.display = 'flex';
 	document.querySelectorAll('.gsi-fb-tab').forEach(function(b,i){ b.classList.toggle('active',i===0); });
@@ -368,7 +369,7 @@ function gsiFbTab(tab, btn) {
 function gsiFbLoadImages(force) {
 	var grid = document.getElementById('gsi-fb-grid');
 	if (_fbImages.length && !force) { gsiFbRenderGrid(); return; }
-	grid.innerHTML = '<div class="gsi-loading">Loading images\u2026</div>';
+	grid.innerHTML = '<div class="gsi-loading">'+LANG.lang_js_Loading_Images+'</div>';
 	fetch(GSI_AJAX+'get_upload_images').then(function(r){ return r.json(); }).then(function(d){
 		_fbImages = d.images || [];
 		gsiFbRenderGrid();
@@ -416,7 +417,7 @@ function gsiFbRenderGrid() {
 	}
 
 	if (!folders.length && !images.length) {
-		grid.innerHTML = '<p class="gsi-fb-empty">No images found.</p>'; return;
+		grid.innerHTML = '<p class="gsi-fb-empty">'+LANG.lang_js_No_Images+'</p>'; return;
 	}
 
 	var html = '';
@@ -452,41 +453,41 @@ function gsiFbFilter() {
 function gsiFbSelect(filename, url) {
 	var form   = document.querySelector('.gsi-item-form');
 	var itemId = parseInt(form ? form.dataset.itemId : '0');
-	if (!itemId) { gsiToast('No item ID', 'err'); return; }
+	if (!itemId) { gsiToast(LANG.lang_js_No_Item_ID, 'err'); return; }
 	fetch(GSI_AJAX+'add_image',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'item_id='+itemId+'&filename='+encodeURIComponent(filename)})
 	.then(function(r){ return r.json(); }).then(function(d) {
 		if (d.ok) {
 			var grid = document.getElementById('gsi-images-grid');
-			grid.insertAdjacentHTML('beforeend','<div class="gsi-img-card" data-img-id="'+d.id+'"><img src="'+gsiEsc(d.url)+'" alt=""><button class="gsi-img-del" onclick="gsiDeleteImage('+d.id+',this)" title="Remove">\u2715</button></div>');
+			grid.insertAdjacentHTML('beforeend','<div class="gsi-img-card" data-img-id="'+d.id+'"><img src="'+gsiEsc(d.url)+'" alt=""><button class="gsi-img-del" onclick="gsiDeleteImage('+d.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button></div>');
 			gsiInitImageSort(grid);
-			gsiToast('Image added','ok');
+			gsiToast(LANG.lang_js_Image_Added,'ok');
 			gsiFbClose();
-		} else gsiToast(d.msg||'Failed to add image','err');
+		} else gsiToast(d.msg||LANG.lang_js_Add_Failed,'err');
 	});
 }
 
 function gsiFbUpload(files) {
 	var form   = document.querySelector('.gsi-item-form');
 	var itemId = parseInt(form ? form.dataset.itemId : '0');
-	if (!itemId) { gsiToast('Save the item first before uploading', 'err'); return; }
+	if (!itemId) { gsiToast(LANG.lang_js_Save_Upload_First, 'err'); return; }
 	var prog = document.getElementById('gsi-fb-upload-progress');
 	var arr  = Array.from(files);
 	var done = 0;
-	prog.style.display=''; prog.textContent='Uploading 0 / '+arr.length+'\u2026';
+	prog.style.display=''; prog.textContent=LANG.lang_js_Uploading+' 0 / '+arr.length+'\u2026';
 	arr.forEach(function(file) {
 		var fd = new FormData(); fd.append('item_id',itemId); fd.append('image',file);
 		fetch(GSI_AJAX+'upload_image',{method:'POST',body:fd}).then(function(r){ return r.json(); }).then(function(d) {
 			done++;
-			prog.textContent='Uploading '+done+' / '+arr.length+'\u2026';
+			prog.textContent=LANG.lang_js_Uploading+' '+done+' / '+arr.length+'\u2026';
 			if (d.ok) {
 				_fbImages = [];
 				var grid = document.getElementById('gsi-images-grid');
 				if (grid) {
-					grid.insertAdjacentHTML('beforeend','<div class="gsi-img-card" data-img-id="'+d.id+'"><img src="'+gsiEsc(d.url)+'" alt=""><button class="gsi-img-del" onclick="gsiDeleteImage('+d.id+',this)" title="Remove">\u2715</button></div>');
+					grid.insertAdjacentHTML('beforeend','<div class="gsi-img-card" data-img-id="'+d.id+'"><img src="'+gsiEsc(d.url)+'" alt=""><button class="gsi-img-del" onclick="gsiDeleteImage('+d.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button></div>');
 					gsiInitImageSort(grid);
 				}
-				gsiToast('Uploaded: '+file.name,'ok');
-			} else gsiToast('Failed: '+(d.msg||file.name),'err');
+				gsiToast(file.name,'ok');
+			} else gsiToast(d.msg||file.name,'err');
 			if (done===arr.length) {
 				prog.style.display='none';
 				var inp = document.getElementById('gsi-fb-file-input');
