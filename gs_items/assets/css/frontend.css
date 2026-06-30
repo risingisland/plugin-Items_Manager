@@ -1,0 +1,246 @@
+/* ─── GS Items Frontend Styles ───────────────────────────────────────────────
+   Sensible defaults — override freely in your theme CSS.
+   All selectors are prefixed with .gsi- to avoid conflicts.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+/* ── Group container ──────────────────────────────────────────────────────── */
+.gsi-group {
+	display: grid;
+	gap: 1.75rem;
+	margin: 1.75rem 0;
+}
+
+.gsi-layout-half  { grid-template-columns: repeat(2, 1fr); }
+.gsi-layout-third { grid-template-columns: repeat(3, 1fr); }
+.gsi-layout-full  { grid-template-columns: 1fr; }
+
+@media (max-width: 700px) {
+	.gsi-layout-half,
+	.gsi-layout-third { grid-template-columns: 1fr; }
+}
+@media (min-width: 701px) and (max-width: 960px) {
+	.gsi-layout-third { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ── Item card — base ─────────────────────────────────────────────────────── */
+.gsi-item {
+	background: #fff;
+	border: 1px solid #e5e7eb;
+	border-radius: 12px;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+	transition: box-shadow .25s ease, transform .25s ease;
+}
+.gsi-item:hover {
+	box-shadow: 0 8px 24px rgba(0,0,0,.10), 0 2px 6px rgba(0,0,0,.06);
+	transform: translateY(-2px);
+}
+
+/* Full width — image left/right, text beside */
+.gsi-item-full {
+	flex-direction: row !important;
+	border-radius: 14px;
+}
+.gsi-item-full.gsi-img-right { flex-direction: row-reverse !important; }
+@media (max-width: 700px) {
+	.gsi-item-full,
+	.gsi-item-full.gsi-img-right { flex-direction: column !important; }
+}
+
+/* Special item — accent top border */
+.gsi-item-special {
+	border-top: 3px solid #f97316;
+}
+
+/* ── Media (carousel) ─────────────────────────────────────────────────────── */
+.gsi-item-media {
+	flex-shrink: 0;
+	overflow: hidden;
+	position: relative;
+	background: #f3f4f6;
+}
+
+/* Half / third: 16:9 aspect ratio */
+.gsi-layout-half .gsi-item-media,
+.gsi-layout-third .gsi-item-media {
+	width: 100%;
+	aspect-ratio: 16 / 9;
+}
+
+/* Full: fixed height, ~40% width */
+.gsi-item-full .gsi-item-media {
+	width: 42%;
+	min-height: 260px;
+}
+@media (max-width: 700px) {
+	.gsi-item-full .gsi-item-media {
+		width: 100%;
+		min-height: 200px;
+		aspect-ratio: 16 / 9;
+	}
+}
+
+/* Splide fills container */
+.gsi-item-media .splide,
+.gsi-item-media .splide__track,
+.gsi-item-media .splide__list,
+.gsi-item-media .splide__slide {
+	height: 100%;
+}
+
+.gsi-item-media .splide__slide img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.gsi-lightbox-link {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+/* Splide arrow style */
+.gsi-item-media .splide__arrow {
+	background: rgba(255,255,255,.88);
+	box-shadow: 0 1px 4px rgba(0,0,0,.15);
+	opacity: 0;
+	transition: opacity .2s;
+}
+.gsi-item:hover .gsi-item-media .splide__arrow,
+.gsi-item-media .splide:hover .splide__arrow { opacity: 1; }
+.gsi-item-media .splide__arrow:hover { background: #fff; }
+.gsi-item-media .splide__arrow svg { fill: #111827; }
+
+/* Splide pagination dots */
+.gsi-item-media .splide__pagination__page {
+	background: rgba(255,255,255,.6);
+	transition: background .2s, transform .2s;
+}
+.gsi-item-media .splide__pagination__page.is-active {
+	background: #fff;
+	transform: scale(1.3);
+}
+
+/* ── Item body ────────────────────────────────────────────────────────────── */
+.gsi-item-body {
+	flex: 1;
+	padding: 1.25rem 1.375rem;
+	display: flex;
+	flex-direction: column;
+	gap: .6rem;
+}
+
+/* Full width: centre content vertically */
+.gsi-item-full .gsi-item-body {
+	justify-content: center;
+	padding: 1.5rem 1.75rem;
+}
+
+.gsi-item-title {
+	margin: 0;
+	font-size: 1.0625rem;
+	font-weight: 700;
+	color: #111827;
+	line-height: 1.3;
+}
+
+.gsi-layout-full .gsi-item-title {
+	font-size: 1.25rem;
+}
+
+.gsi-item-desc {
+	margin: 0;
+	font-size: .9rem;
+	color: #4b5563;
+	line-height: 1.65;
+	flex: 1;
+}
+
+/* ── Link button ──────────────────────────────────────────────────────────── */
+.gsi-item-link {
+	display: inline-flex;
+	align-items: center;
+	gap: .4rem;
+	align-self: flex-start;
+	margin-top: .5rem;
+	padding: .45rem 1rem;
+	background: #2764e7;
+	color: #fff;
+	font-size: .8125rem;
+	font-weight: 600;
+	text-decoration: none;
+	border-radius: 6px;
+	transition: background .15s, transform .15s;
+}
+.gsi-item-link:hover {
+	background: #1d56d4;
+	transform: translateY(-1px);
+	color: #fff;
+	text-decoration: none;
+}
+.gsi-item-link::after {
+	content: '→';
+	font-size: .85em;
+	transition: transform .15s;
+}
+.gsi-item-link:hover::after { transform: translateX(3px); }
+
+/* ── Special badge ────────────────────────────────────────────────────────── */
+.gsi-special-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: .3rem;
+	background: #fff7ed;
+	color: #c2410c;
+	border: 1px solid #fed7aa;
+	border-radius: 4px;
+	font-size: .72rem;
+	font-weight: 700;
+	padding: .2rem .5rem;
+	text-transform: uppercase;
+	letter-spacing: .05em;
+	align-self: flex-start;
+}
+.gsi-special-badge::before {
+	content: '★';
+	font-size: .8em;
+}
+
+/* ── Specials — source group label ───────────────────────────────────────── */
+.gsi-special-group-label {
+	font-size: .72rem;
+	font-weight: 600;
+	color: #9ca3af;
+	text-transform: uppercase;
+	letter-spacing: .06em;
+	align-self: flex-start;
+	margin-bottom: -.2rem;
+}
+
+/* ── All groups header (title/description) ───────────────────────────────── */
+.gsi-group-header {
+	margin: 2rem 0 .75rem;
+	padding-bottom: .6rem;
+	border-bottom: 2px solid #f0f0f0;
+}
+.gsi-group-header:first-child { margin-top: 0; }
+.gsi-group-title {
+	margin: 0 0 .2rem;
+	font-size: 1.35rem;
+	font-weight: 700;
+	color: #111827;
+}
+.gsi-group-desc {
+	margin: 0;
+	font-size: .9375rem;
+	color: #4b5563;
+}
+
+/* ── No-image card placeholder ───────────────────────────────────────────── */
+.gsi-item-no-image .gsi-item-body {
+	padding-top: 1.5rem;
+}

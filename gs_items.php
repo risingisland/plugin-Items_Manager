@@ -1,0 +1,764 @@
+<?php if (!defined('IN_GS')) { die('You cannot load this page directly.'); }
+
+/*
+Plugin Name: Items Manager
+Description: Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)
+Version: 1.0
+Author: risingisland
+Author URI: https://getsimple-ce.ovh/donate
+*/
+
+i18n_merge('gs_items') || i18n_merge('gs_items', 'en_US');
+
+// ─── Constants ───────────────────────────────────────────────────────────────
+define('GSI_DB_PATH',	GSDATAOTHERPATH . 'gs_items.db');
+define('GSI_SLUG',	   basename(__FILE__, '.php'));
+define('GSI_PLUGIN_DIR', GSPLUGINPATH	. GSI_SLUG . '/');
+define('GSI_PLUGIN_URL', $SITEURL . 'plugins/' . GSI_SLUG . '/');
+// Images live in standard GS uploads folder
+define('GSI_UPLOAD_DIR', GSDATAUPLOADPATH);
+define('GSI_UPLOAD_URL', $SITEURL . 'data/uploads/');
+
+// ─── Bootstrap ───────────────────────────────────────────────────────────────
+
+register_plugin(
+	GSI_SLUG,
+	'Items Manager',
+	'1.0',
+	'risingisland',
+	'https://getsimple-ce.ovh/donate',
+	'Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)',
+	'pages',
+	'gsi_admin_page'
+);
+
+add_action('pages-sidebar', 'createSideMenu', array(
+	GSI_SLUG,
+	'Items Manager <svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;" width="22" height="22" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none" /><path fill="#0094f0" d="M8 3a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 9a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-3a3 3 0 0 1 3-3zm10-9a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 11a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3v-1a3 3 0 0 1 3-3z" /></svg>',
+	'?id=' . GSI_SLUG
+));
+
+gsi_init_db();
+
+// ── Early AJAX intercept ──────────────────────────────────────────────────────
+if (
+	!empty($_REQUEST['gsi_action']) &&
+	isset($_GET['id']) && $_GET['id'] === GSI_SLUG
+) {
+	gsi_handle_ajax($_REQUEST['gsi_action']);
+	exit;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DATABASE
+// ─────────────────────────────────────────────────────────────────────────────
+
+function gsi_db() {
+	static $db = null;
+	if ($db === null) {
+		$db = new SQLite3(GSI_DB_PATH);
+		$db->busyTimeout(5000);
+		$db->exec('PRAGMA journal_mode=WAL;');
+		$db->exec('PRAGMA foreign_keys=ON;');
+	}
+	return $db;
+}
+
+function gsi_init_db() {
+	$db = gsi_db();
+	$db->exec("
+		CREATE TABLE IF NOT EXISTS gsi_groups (
+			id		  INTEGER PRIMARY KEY AUTOINCREMENT,
+			name		TEXT	NOT NULL,
+			slug		TEXT	NOT NULL UNIQUE,
+			description TEXT	NOT NULL DEFAULT '',
+			layout	  TEXT	NOT NULL DEFAULT 'half',
+			image_side  TEXT	NOT NULL DEFAULT 'left',
+			sort_order  INTEGER NOT NULL DEFAULT 0,
+			created	 INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+			updated	 INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+		);
+		CREATE TABLE IF NOT EXISTS gsi_items (
+			id		  INTEGER PRIMARY KEY AUTOINCREMENT,
+			group_id	INTEGER NOT NULL REFERENCES gsi_groups(id) ON DELETE CASCADE,
+			title	   TEXT	NOT NULL,
+			description TEXT	NOT NULL DEFAULT '',
+			link_type   TEXT	NOT NULL DEFAULT 'none',
+			link_page   TEXT	NOT NULL DEFAULT '',
+			link_url	TEXT	NOT NULL DEFAULT '',
+			link_label  TEXT	NOT NULL DEFAULT '',
+			is_special  INTEGER NOT NULL DEFAULT 0,
+			image_side  TEXT	NOT NULL DEFAULT '',
+			sort_order  INTEGER NOT NULL DEFAULT 0,
+			created	 INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+			updated	 INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+		);
+		CREATE TABLE IF NOT EXISTS gsi_images (
+			id		  INTEGER PRIMARY KEY AUTOINCREMENT,
+			item_id	 INTEGER NOT NULL REFERENCES gsi_items(id) ON DELETE CASCADE,
+			filename	TEXT	NOT NULL,
+			alt_text	TEXT	NOT NULL DEFAULT '',
+			sort_order  INTEGER NOT NULL DEFAULT 0
+		);
+	");
+	// Migration: add image_side to existing installs that predate v1.1
+	$cols = [];
+	$res  = $db->query("PRAGMA table_info(gsi_items)");
+	while ($row = $res->fetchArray(SQLITE3_ASSOC)) { $cols[] = $row['name']; }
+	if (!in_array('image_side', $cols)) {
+		$db->exec("ALTER TABLE gsi_items ADD COLUMN image_side TEXT NOT NULL DEFAULT ''");
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function gsi_slugify($str) {
+	$str = mb_strtolower(trim($str), 'UTF-8');
+	$str = preg_replace('/[^a-z0-9]+/', '-', $str);
+	return trim($str, '-');
+}
+
+function gsi_unique_slug($name, $exclude_id = 0) {
+	$db   = gsi_db();
+	$base = gsi_slugify($name);
+	$slug = $base; $i = 1;
+	while (true) {
+		$stmt = $db->prepare("SELECT id FROM gsi_groups WHERE slug=:s AND id!=:ex");
+		$stmt->bindValue(':s',  $slug, SQLITE3_TEXT);
+		$stmt->bindValue(':ex', (int)$exclude_id, SQLITE3_INTEGER);
+		if (!$stmt->execute()->fetchArray()) break;
+		$slug = $base . '-' . $i++;
+	}
+	return $slug;
+}
+
+function gsi_get_groups() {
+	$db  = gsi_db();
+	$res = $db->query("SELECT * FROM gsi_groups ORDER BY sort_order ASC, id ASC");
+	$out = [];
+	while ($row = $res->fetchArray(SQLITE3_ASSOC)) { $out[] = $row; }
+	return $out;
+}
+
+function gsi_get_group($id) {
+	$db   = gsi_db();
+	$stmt = $db->prepare("SELECT * FROM gsi_groups WHERE id=:id LIMIT 1");
+	$stmt->bindValue(':id', (int)$id, SQLITE3_INTEGER);
+	$res  = $stmt->execute();
+	return $res ? $res->fetchArray(SQLITE3_ASSOC) : null;
+}
+
+function gsi_get_group_by_slug($slug) {
+	$db   = gsi_db();
+	$stmt = $db->prepare("SELECT * FROM gsi_groups WHERE slug=:s LIMIT 1");
+	$stmt->bindValue(':s', $slug, SQLITE3_TEXT);
+	$res  = $stmt->execute();
+	return $res ? $res->fetchArray(SQLITE3_ASSOC) : null;
+}
+
+function gsi_get_items($group_id) {
+	$db   = gsi_db();
+	$stmt = $db->prepare("SELECT * FROM gsi_items WHERE group_id=:gid ORDER BY sort_order ASC, id ASC");
+	$stmt->bindValue(':gid', (int)$group_id, SQLITE3_INTEGER);
+	$res  = $stmt->execute();
+	$out  = [];
+	while ($row = $res->fetchArray(SQLITE3_ASSOC)) { $out[] = $row; }
+	return $out;
+}
+
+function gsi_get_item($id) {
+	$db   = gsi_db();
+	$stmt = $db->prepare("SELECT * FROM gsi_items WHERE id=:id LIMIT 1");
+	$stmt->bindValue(':id', (int)$id, SQLITE3_INTEGER);
+	$res  = $stmt->execute();
+	return $res ? $res->fetchArray(SQLITE3_ASSOC) : null;
+}
+
+function gsi_get_images($item_id) {
+	$db   = gsi_db();
+	$stmt = $db->prepare("SELECT * FROM gsi_images WHERE item_id=:iid ORDER BY sort_order ASC, id ASC");
+	$stmt->bindValue(':iid', (int)$item_id, SQLITE3_INTEGER);
+	$res  = $stmt->execute();
+	$out  = [];
+	while ($row = $res->fetchArray(SQLITE3_ASSOC)) { $out[] = $row; }
+	return $out;
+}
+
+function gsi_get_specials() {
+	$db  = gsi_db();
+	$res = $db->query("SELECT * FROM gsi_items WHERE is_special=1 ORDER BY sort_order ASC, id ASC");
+	$out = [];
+	while ($row = $res->fetchArray(SQLITE3_ASSOC)) { $out[] = $row; }
+	return $out;
+}
+
+function gsi_get_gs_pages() {
+	$pages = [];
+	if (!defined('GSDATAPAGESPATH')) return $pages;
+	global $SITEURL;
+	foreach (glob(GSDATAPAGESPATH . '*.xml') as $file) {
+		$slug = pathinfo($file, PATHINFO_FILENAME);
+		$xml  = @simplexml_load_file($file);
+		if (!$xml) continue;
+		$title  = (string)($xml->title  ?? $slug);
+		$parent = (string)($xml->parent ?? '');
+		// Build the full URL the same way GS does: find_url(slug, parent)
+		$url = function_exists('find_url')
+			? find_url($slug, $parent)
+			: $SITEURL . ($parent ? $parent . '/' : '') . $slug;
+		// Display label shows hierarchy
+		$label = $parent ? $parent . ' / ' . $title : $title;
+		$pages[$url] = $label;
+	}
+	asort($pages);
+	return $pages;
+}
+
+function gsi_item_link_url($item) {
+	if ($item['link_type'] === 'internal' && $item['link_page'] !== '') {
+		// link_page now stores the full URL built at admin save time
+		return $item['link_page'];
+	}
+	if ($item['link_type'] === 'external' && $item['link_url'] !== '') {
+		return $item['link_url'];
+	}
+	return '';
+}
+
+// Return list of image files from GS uploads directory, including subfolders
+function gsi_get_upload_images() {
+	$images  = [];
+	$allowed = ['jpg','jpeg','png','gif','webp'];
+	$base	= GSI_UPLOAD_DIR;
+
+	$scan = function($dir, $rel) use (&$scan, &$images, $allowed, $base) {
+		if (!is_dir($dir)) return;
+		foreach (scandir($dir) as $file) {
+			if ($file[0] === '.') continue;
+			$full = $dir . $file;
+			$path = $rel ? $rel . '/' . $file : $file;
+			if (is_dir($full)) {
+				$scan($full . '/', $path);
+			} else {
+				$ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+				if (!in_array($ext, $allowed)) continue;
+				$images[] = [
+					'filename' => $path,
+					'url'	  => GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $path))),
+					'folder'   => $rel ?: '',
+					'basename' => $file,
+				];
+			}
+		}
+	};
+
+	$scan($base, '');
+	usort($images, fn($a,$b) => strcmp($a['filename'], $b['filename']));
+	return $images;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SHORTCODES
+// ─────────────────────────────────────────────────────────────────────────────
+
+add_filter('content', 'gsi_shortcode_filter');
+
+function gsi_shortcode_filter($content) {
+	$content = preg_replace_callback(
+		'/\{gs_items\s+group=["\']?([^"\'}\s]+)["\']?\s*\}/i',
+		fn($m) => gsi_render_group_by_slug(trim($m[1])),
+		$content
+	);
+	$content = preg_replace_callback(
+		'/\{gs_items_specials([^}]*)\}/i',
+		function($m) {
+			$attrs	  = $m[1];
+			$layout	 = gsi_attr($attrs, 'layout',	 'half');
+			$image_side = gsi_attr($attrs, 'image_side', 'left');
+			$show_group = gsi_attr($attrs, 'show_group', 'false');
+			return gsi_render_specials($layout, $image_side, $show_group === 'true');
+		},
+		$content
+	);
+	$content = preg_replace_callback(
+		'/\{gs_all_item_groups(?:\s+display=["\']([^"\']+)["\'])?\s*\}/i',
+		fn($m) => gsi_render_all_groups(!empty($m[1]) ? $m[1] : ''),
+		$content
+	);
+	return $content;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TEMPLATE TAGS
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Helper: extract a named attribute from a shortcode attribute string
+function gsi_attr($str, $name, $default = '') {
+	if (preg_match('/' . preg_quote($name, '/') . '=["\']([^"\']*)["\']/', $str, $m)) return $m[1];
+	if (preg_match('/' . preg_quote($name, '/') . '=(\S+)/',			   $str, $m)) return $m[1];
+	return $default;
+}
+
+function gs_items_group($slug) { echo gsi_render_group_by_slug($slug); }
+function gs_items_specials($layout = 'half', $image_side = 'left', $show_group = false) {
+	echo gsi_render_specials($layout, $image_side, $show_group);
+}
+function all_item_groups($display = '') { echo gsi_render_all_groups($display); }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FRONT-END RENDERER
+// ─────────────────────────────────────────────────────────────────────────────
+
+function gsi_render_group_by_slug($slug) {
+	$group = gsi_get_group_by_slug($slug);
+	if (!$group) return '<!-- gs_items: group "' . htmlspecialchars($slug) . '" not found -->';
+	return gsi_render_group($group);
+}
+
+function gsi_render_all_groups($display = '') {
+	$groups  = gsi_get_groups();
+	if (empty($groups)) return '<!-- gs_all_item_groups: no groups found -->';
+	$show	= array_map('trim', explode(' ', strtolower($display)));
+	$show_title = in_array('title', $show);
+	$show_desc  = in_array('description', $show);
+	ob_start();
+	gsi_enqueue_assets();
+	foreach ($groups as $group) {
+		$items = gsi_get_items($group['id']);
+		if (empty($items)) continue;
+		if ($show_title || $show_desc) {
+			echo '<div class="gsi-group-header">';
+			if ($show_title && $group['name'] !== '') {
+				echo '<h2 class="gsi-group-title">' . htmlspecialchars($group['name']) . '</h2>';
+			}
+			if ($show_desc && $group['description'] !== '') {
+				echo '<p class="gsi-group-desc">' . htmlspecialchars($group['description']) . '</p>';
+			}
+			echo '</div>';
+		}
+		echo gsi_render_group($group);
+	}
+	return ob_get_clean();
+}
+
+function gsi_render_specials($layout = 'half', $image_side = 'left', $show_group = false) {
+	$items = gsi_get_specials();
+	if (empty($items)) return '<!-- gs_items_specials: no special items found -->';
+
+	// If show_group, fetch group names for labelling
+	$group_names = [];
+	if ($show_group) {
+		foreach (gsi_get_groups() as $g) { $group_names[$g['id']] = $g['name']; }
+	}
+
+	ob_start();
+	gsi_enqueue_assets();
+	echo '<div class="gsi-group gsi-specials gsi-layout-' . htmlspecialchars($layout) . '">';
+	foreach ($items as $item) {
+		// Per-item image_side override still applies; fall back to shortcode param
+		$item_side = ($layout === 'full' && $item['image_side'] !== '') ? $item['image_side'] : $image_side;
+		// Inject group label into item for rendering
+		$item['_group_label'] = ($show_group && isset($group_names[$item['group_id']]))
+			? $group_names[$item['group_id']] : '';
+		gsi_render_item($item, gsi_get_images($item['id']), $layout, $item_side);
+	}
+	echo '</div>';
+	return ob_get_clean();
+}
+
+function gsi_render_group($group) {
+	$items = gsi_get_items($group['id']);
+	if (empty($items)) return '';
+	ob_start();
+	gsi_enqueue_assets();
+	$layout	 = $group['layout']	 ?: 'half';
+	$image_side = $group['image_side'] ?: 'left';
+	echo '<div class="gsi-group gsi-layout-' . htmlspecialchars($layout) . '" data-group="' . (int)$group['id'] . '">';
+	foreach ($items as $item) {
+		gsi_render_item($item, gsi_get_images($item['id']), $layout, $image_side);
+	}
+	echo '</div>';
+	return ob_get_clean();
+}
+
+function gsi_render_item($item, $images, $layout, $group_image_side) {
+	$item_id	= (int)$item['id'];
+	$has_images = !empty($images);
+	$link_url   = gsi_item_link_url($item);
+	$link_label = $item['link_label'] !== '' ? htmlspecialchars($item['link_label']) : 'More info';
+	$is_special = (int)$item['is_special'];
+	$splide_id  = 'gsi-splide-' . $item_id;
+
+	// Per-item image_side overrides group default (only meaningful for full layout)
+	$image_side = ($layout === 'full' && $item['image_side'] !== '') ? $item['image_side'] : $group_image_side;
+
+	$card_cls = 'gsi-item';
+	if ($layout === 'full') $card_cls .= ' gsi-item-full gsi-img-' . htmlspecialchars($image_side);
+	if ($is_special)		$card_cls .= ' gsi-item-special';
+	if (!$has_images)	   $card_cls .= ' gsi-item-no-image';
+	?>
+	<div class="<?= $card_cls ?>" data-item="<?= $item_id ?>">
+		<?php if ($has_images): ?>
+		<div class="gsi-item-media">
+			<div class="splide" id="<?= $splide_id ?>" aria-label="<?= htmlspecialchars($item['title']) ?>">
+				<div class="splide__track">
+					<ul class="splide__list">
+						<?php foreach ($images as $img):
+							$img_url = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['filename'])));
+							$alt	 = $img['alt_text'] !== '' ? $img['alt_text'] : $item['title'];
+						?>
+						<li class="splide__slide">
+							<a href="<?= $img_url ?>" data-glightbox="description: <?= htmlspecialchars($item['title']) ?>" class="gsi-lightbox-link">
+								<img src="<?= $img_url ?>" alt="<?= htmlspecialchars($alt) ?>" loading="lazy">
+							</a>
+						</li>
+						<?php endforeach ?>
+					</ul>
+				</div>
+			</div>
+		</div>
+		<?php endif ?>
+		<div class="gsi-item-body">
+			<?php if (!empty($item['_group_label'])): ?>
+			<span class="gsi-special-group-label"><?= htmlspecialchars($item['_group_label']) ?></span>
+			<?php endif ?>
+			<?php if ($is_special): ?>
+			<span class="gsi-special-badge"><?= i18n_r('gs_items/lang_Special') ?></span>
+			<?php endif ?>
+			<h3 class="gsi-item-title"><?= htmlspecialchars($item['title']) ?></h3>
+			<?php if ($item['description'] !== ''): ?>
+			<div class="gsi-item-desc"><?= $item['description'] ?></div>
+			<?php endif ?>
+			<?php if ($link_url !== ''): ?>
+			<a class="gsi-item-link" href="<?= htmlspecialchars($link_url) ?>"<?= $item['link_type'] === 'external' ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= $link_label ?></a>
+			<?php endif ?>
+		</div>
+	</div>
+	<?php
+}
+
+function gsi_enqueue_assets() {
+	static $done = false;
+	if ($done) return;
+	$done = true;
+	?>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/css/splide.min.css">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox/dist/css/glightbox.min.css">
+	<link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/frontend.css">
+	<script src="https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/js/splide.min.js" defer></script>
+	<script src="https://cdn.jsdelivr.net/npm/glightbox/dist/js/glightbox.min.js" defer></script>
+	<script>
+	document.addEventListener('DOMContentLoaded', function() {
+		document.querySelectorAll('.gsi-item .splide').forEach(function(el) {
+			new Splide(el, {
+				type:	   'loop',
+				perPage:	1,
+				arrows:	 el.querySelectorAll('.splide__slide').length > 1,
+				pagination: el.querySelectorAll('.splide__slide').length > 1,
+				autoplay:   false,
+				lazyLoad:   'nearby',
+			}).mount();
+		});
+		GLightbox({ selector: '.gsi-lightbox-link' });
+	});
+	</script>
+	<?php
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ADMIN PAGE
+// ─────────────────────────────────────────────────────────────────────────────
+
+function gsi_admin_page() {
+	$view = $_GET['gsi_view'] ?? 'groups';
+	if ($view === 'edit_group') {
+		require GSI_PLUGIN_DIR . 'admin/edit-group.php';
+	} else {
+		require GSI_PLUGIN_DIR . 'admin/groups-list.php';
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AJAX ENDPOINTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function gsi_handle_ajax($action) {
+	header('Content-Type: application/json; charset=UTF-8');
+
+	switch ($action) {
+
+		case 'save_group': {
+			$id		  = (int)($_POST['id'] ?? 0);
+			$name		= trim(strip_tags($_POST['name']		?? ''));
+			$description = trim($_POST['description']			?? '');
+			$layout	  = in_array($_POST['layout'] ?? '', ['full','half','third']) ? $_POST['layout'] : 'half';
+			$image_side  = ($_POST['image_side'] ?? 'left') === 'right' ? 'right' : 'left';
+			if (!$name) { echo json_encode(['ok'=>false,'msg'=>'Name is required']); exit; }
+			$db   = gsi_db();
+			$slug = gsi_unique_slug($name, $id);
+			if ($id) {
+				$stmt = $db->prepare("UPDATE gsi_groups SET name=:n,slug=:s,description=:d,layout=:l,image_side=:is,updated=strftime('%s','now') WHERE id=:id");
+				$stmt->bindValue(':n',  $name,		SQLITE3_TEXT);
+				$stmt->bindValue(':s',  $slug,		SQLITE3_TEXT);
+				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
+				$stmt->bindValue(':l',  $layout,	  SQLITE3_TEXT);
+				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
+				$stmt->bindValue(':id', $id,		  SQLITE3_INTEGER);
+				$stmt->execute();
+			} else {
+				$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_groups") + 1;
+				$stmt = $db->prepare("INSERT INTO gsi_groups (name,slug,description,layout,image_side,sort_order) VALUES (:n,:s,:d,:l,:is,:so)");
+				$stmt->bindValue(':n',  $name,		SQLITE3_TEXT);
+				$stmt->bindValue(':s',  $slug,		SQLITE3_TEXT);
+				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
+				$stmt->bindValue(':l',  $layout,	  SQLITE3_TEXT);
+				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
+				$stmt->bindValue(':so', $max,		 SQLITE3_INTEGER);
+				$stmt->execute();
+				$id = $db->lastInsertRowID();
+			}
+			echo json_encode(['ok'=>true,'id'=>$id,'slug'=>$slug]);
+			exit;
+		}
+
+		case 'delete_group': {
+			$id	= (int)($_POST['id'] ?? 0);
+			$db	= gsi_db();
+			$items = [];
+			$r	 = $db->prepare("SELECT id FROM gsi_items WHERE group_id=:gid");
+			$r->bindValue(':gid', $id, SQLITE3_INTEGER);
+			$res   = $r->execute();
+			while ($row = $res->fetchArray(SQLITE3_ASSOC)) { $items[] = $row['id']; }
+			foreach ($items as $iid) { gsi_delete_item_images($iid); }
+			$stmt  = $db->prepare("DELETE FROM gsi_groups WHERE id=:id");
+			$stmt->bindValue(':id', $id, SQLITE3_INTEGER);
+			$stmt->execute();
+			echo json_encode(['ok'=>true]);
+			exit;
+		}
+
+		case 'reorder_groups': {
+			$order = json_decode($_POST['order'] ?? '[]', true);
+			if (!is_array($order)) { echo json_encode(['ok'=>false]); exit; }
+			$db = gsi_db();
+			foreach ($order as $i => $gid) {
+				$stmt = $db->prepare("UPDATE gsi_groups SET sort_order=:so WHERE id=:id");
+				$stmt->bindValue(':so', (int)$i,   SQLITE3_INTEGER);
+				$stmt->bindValue(':id', (int)$gid, SQLITE3_INTEGER);
+				$stmt->execute();
+			}
+			echo json_encode(['ok'=>true]);
+			exit;
+		}
+
+		case 'save_item': {
+			$id		  = (int)($_POST['id']	   ?? 0);
+			$group_id	= (int)($_POST['group_id'] ?? 0);
+			$title	   = trim(strip_tags($_POST['title']	  ?? ''));
+			$description = trim($_POST['description']		   ?? '');
+			$link_type   = in_array($_POST['link_type'] ?? '', ['none','internal','external']) ? $_POST['link_type'] : 'none';
+			$link_page   = trim($_POST['link_page']  ?? '');
+			$link_url	= trim($_POST['link_url']   ?? '');
+			$link_label  = trim(strip_tags($_POST['link_label'] ?? ''));
+			$is_special  = empty($_POST['is_special']) ? 0 : 1;
+			$image_side  = in_array($_POST['image_side'] ?? '', ['left','right']) ? $_POST['image_side'] : '';
+			if (!$title)	{ echo json_encode(['ok'=>false,'msg'=>'Title is required']); exit; }
+			if (!$group_id) { echo json_encode(['ok'=>false,'msg'=>'Group is required']); exit; }
+			if ($link_type === 'external' && $link_url !== '' && !filter_var($link_url, FILTER_VALIDATE_URL)) {
+				echo json_encode(['ok'=>false,'msg'=>'Invalid URL']); exit;
+			}
+			$db = gsi_db();
+			if ($id) {
+				$stmt = $db->prepare("UPDATE gsi_items SET title=:t,description=:d,link_type=:lt,link_page=:lp,link_url=:lu,link_label=:ll,is_special=:sp,image_side=:is,updated=strftime('%s','now') WHERE id=:id");
+				$stmt->bindValue(':t',  $title,	   SQLITE3_TEXT);
+				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
+				$stmt->bindValue(':lt', $link_type,   SQLITE3_TEXT);
+				$stmt->bindValue(':lp', $link_page,   SQLITE3_TEXT);
+				$stmt->bindValue(':lu', $link_url,	SQLITE3_TEXT);
+				$stmt->bindValue(':ll', $link_label,  SQLITE3_TEXT);
+				$stmt->bindValue(':sp', $is_special,  SQLITE3_INTEGER);
+				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
+				$stmt->bindValue(':id', $id,		  SQLITE3_INTEGER);
+				$stmt->execute();
+			} else {
+				$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_items WHERE group_id=" . (int)$group_id) + 1;
+				$stmt = $db->prepare("INSERT INTO gsi_items (group_id,title,description,link_type,link_page,link_url,link_label,is_special,image_side,sort_order) VALUES (:gid,:t,:d,:lt,:lp,:lu,:ll,:sp,:is,:so)");
+				$stmt->bindValue(':gid', $group_id,   SQLITE3_INTEGER);
+				$stmt->bindValue(':t',   $title,	  SQLITE3_TEXT);
+				$stmt->bindValue(':d',   $description,SQLITE3_TEXT);
+				$stmt->bindValue(':lt',  $link_type,  SQLITE3_TEXT);
+				$stmt->bindValue(':lp',  $link_page,  SQLITE3_TEXT);
+				$stmt->bindValue(':lu',  $link_url,   SQLITE3_TEXT);
+				$stmt->bindValue(':ll',  $link_label, SQLITE3_TEXT);
+				$stmt->bindValue(':sp',  $is_special, SQLITE3_INTEGER);
+				$stmt->bindValue(':is',  $image_side, SQLITE3_TEXT);
+				$stmt->bindValue(':so',  $max,		SQLITE3_INTEGER);
+				$stmt->execute();
+				$id = $db->lastInsertRowID();
+			}
+			echo json_encode(['ok'=>true,'id'=>$id]);
+			exit;
+		}
+
+		case 'delete_item': {
+			$id = (int)($_POST['id'] ?? 0);
+			gsi_delete_item_images($id);
+			$stmt = gsi_db()->prepare("DELETE FROM gsi_items WHERE id=:id");
+			$stmt->bindValue(':id', $id, SQLITE3_INTEGER);
+			$stmt->execute();
+			echo json_encode(['ok'=>true]);
+			exit;
+		}
+
+		case 'reorder_items': {
+			$order = json_decode($_POST['order'] ?? '[]', true);
+			if (!is_array($order)) { echo json_encode(['ok'=>false]); exit; }
+			$db = gsi_db();
+			foreach ($order as $i => $iid) {
+				$stmt = $db->prepare("UPDATE gsi_items SET sort_order=:so WHERE id=:id");
+				$stmt->bindValue(':so', (int)$i,   SQLITE3_INTEGER);
+				$stmt->bindValue(':id', (int)$iid, SQLITE3_INTEGER);
+				$stmt->execute();
+			}
+			echo json_encode(['ok'=>true]);
+			exit;
+		}
+
+		case 'add_image': {
+			// Add an existing GS upload image to an item (supports subfolders)
+			$item_id  = (int)($_POST['item_id']  ?? 0);
+			// Sanitise: normalise slashes, prevent directory traversal
+			$filename = str_replace('\\', '/', $_POST['filename'] ?? '');
+			$filename = preg_replace('/\.\.+/', '', $filename);
+			$filename = trim($filename, '/');
+			if (!$item_id || !$filename) { echo json_encode(['ok'=>false,'msg'=>'Missing data']); exit; }
+			$allowed = ['jpg','jpeg','png','gif','webp'];
+			$ext	 = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+			if (!in_array($ext, $allowed)) { echo json_encode(['ok'=>false,'msg'=>'Invalid file type']); exit; }
+			if (!file_exists(GSI_UPLOAD_DIR . $filename)) { echo json_encode(['ok'=>false,'msg'=>'File not found']); exit; }
+			$url  = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $filename)));
+			$db   = gsi_db();
+			$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_images WHERE item_id=" . $item_id) + 1;
+			$stmt = $db->prepare("INSERT INTO gsi_images (item_id,filename,sort_order) VALUES (:iid,:fn,:so)");
+			$stmt->bindValue(':iid', $item_id,  SQLITE3_INTEGER);
+			$stmt->bindValue(':fn',  $filename, SQLITE3_TEXT);
+			$stmt->bindValue(':so',  $max,	  SQLITE3_INTEGER);
+			$stmt->execute();
+			echo json_encode(['ok'=>true,'id'=>$db->lastInsertRowID(),'filename'=>$filename,'url'=>$url]);
+			exit;
+		}
+
+		case 'upload_image': {
+			// Upload a new image directly to GS uploads folder
+			$item_id = (int)($_POST['item_id'] ?? 0);
+			if (!$item_id) { echo json_encode(['ok'=>false,'msg'=>'No item ID']); exit; }
+			if (empty($_FILES['image'])) { echo json_encode(['ok'=>false,'msg'=>'No file uploaded']); exit; }
+			$file	= $_FILES['image'];
+			$allowed_mime = ['image/jpeg','image/png','image/gif','image/webp'];
+			$mime		 = mime_content_type($file['tmp_name']);
+			if (!in_array($mime, $allowed_mime)) { echo json_encode(['ok'=>false,'msg'=>'File type not allowed']); exit; }
+			if ($file['size'] > 5 * 1024 * 1024) { echo json_encode(['ok'=>false,'msg'=>'File exceeds 5MB']); exit; }
+			$ext	  = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+			$safe_ext = in_array($ext, ['jpg','jpeg','png','gif','webp']) ? $ext : 'jpg';
+			$filename = 'gsi_' . $item_id . '_' . uniqid() . '.' . $safe_ext;
+			$dest	 = GSI_UPLOAD_DIR . $filename;
+			if (!move_uploaded_file($file['tmp_name'], $dest)) { echo json_encode(['ok'=>false,'msg'=>'Upload failed — check permissions']); exit; }
+			$db  = gsi_db();
+			$max = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_images WHERE item_id=" . $item_id) + 1;
+			$stmt = $db->prepare("INSERT INTO gsi_images (item_id,filename,sort_order) VALUES (:iid,:fn,:so)");
+			$stmt->bindValue(':iid', $item_id,  SQLITE3_INTEGER);
+			$stmt->bindValue(':fn',  $filename, SQLITE3_TEXT);
+			$stmt->bindValue(':so',  $max,	  SQLITE3_INTEGER);
+			$stmt->execute();
+			echo json_encode(['ok'=>true,'id'=>$db->lastInsertRowID(),'filename'=>$filename,'url'=>GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $filename)))]);
+			exit;
+		}
+
+		case 'delete_image': {
+			$id   = (int)($_POST['id'] ?? 0);
+			$db   = gsi_db();
+			$stmt = $db->prepare("SELECT filename FROM gsi_images WHERE id=:id LIMIT 1");
+			$stmt->bindValue(':id', $id, SQLITE3_INTEGER);
+			$row  = $stmt->execute()->fetchArray(SQLITE3_ASSOC);
+			if ($row) {
+				// Only delete the file if it is not referenced by any other item
+				$stmt2 = $db->prepare("SELECT COUNT(*) AS c FROM gsi_images WHERE filename=:fn AND id!=:id");
+				$stmt2->bindValue(':fn', $row['filename'], SQLITE3_TEXT);
+				$stmt2->bindValue(':id', $id,			  SQLITE3_INTEGER);
+				$cnt = $stmt2->execute()->fetchArray(SQLITE3_ASSOC)['c'] ?? 0;
+				if ($cnt == 0) {
+					$path = GSI_UPLOAD_DIR . $row['filename'];
+					if (file_exists($path)) @unlink($path);
+				}
+				$del = $db->prepare("DELETE FROM gsi_images WHERE id=:id");
+				$del->bindValue(':id', $id, SQLITE3_INTEGER);
+				$del->execute();
+			}
+			echo json_encode(['ok'=>true]);
+			exit;
+		}
+
+		case 'reorder_images': {
+			$order = json_decode($_POST['order'] ?? '[]', true);
+			if (!is_array($order)) { echo json_encode(['ok'=>false]); exit; }
+			$db = gsi_db();
+			foreach ($order as $i => $img_id) {
+				$stmt = $db->prepare("UPDATE gsi_images SET sort_order=:so WHERE id=:id");
+				$stmt->bindValue(':so', (int)$i,	  SQLITE3_INTEGER);
+				$stmt->bindValue(':id', (int)$img_id, SQLITE3_INTEGER);
+				$stmt->execute();
+			}
+			echo json_encode(['ok'=>true]);
+			exit;
+		}
+
+		case 'get_item': {
+			$id   = (int)($_GET['gsi_id'] ?? 0);
+			$item = gsi_get_item($id);
+			if (!$item) { echo json_encode(['ok'=>false]); exit; }
+			$images = gsi_get_images($id);
+			foreach ($images as &$img) { $img['url'] = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['filename']))); }
+			unset($img);
+			$item['images'] = $images;
+			echo json_encode(['ok'=>true,'item'=>$item]);
+			exit;
+		}
+
+		case 'get_pages': {
+			echo json_encode(['ok'=>true,'pages'=>gsi_get_gs_pages()]);
+			exit;
+		}
+
+		case 'get_upload_images': {
+			echo json_encode(['ok'=>true,'images'=>gsi_get_upload_images()]);
+			exit;
+		}
+
+		default:
+			echo json_encode(['ok'=>false,'msg'=>'Unknown action']);
+			exit;
+	}
+}
+
+function gsi_delete_item_images($item_id) {
+	$db   = gsi_db();
+	$stmt = $db->prepare("SELECT id, filename FROM gsi_images WHERE item_id=:iid");
+	$stmt->bindValue(':iid', (int)$item_id, SQLITE3_INTEGER);
+	$res  = $stmt->execute();
+	while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
+		// Only unlink if no other item references this filename
+		$chk = $db->prepare("SELECT COUNT(*) AS c FROM gsi_images WHERE filename=:fn AND item_id!=:iid");
+		$chk->bindValue(':fn',  $row['filename'],	SQLITE3_TEXT);
+		$chk->bindValue(':iid', (int)$item_id,	   SQLITE3_INTEGER);
+		$cnt = $chk->execute()->fetchArray(SQLITE3_ASSOC)['c'] ?? 0;
+		if ($cnt == 0) {
+			$path = GSI_UPLOAD_DIR . $row['filename'];
+			if (file_exists($path)) @unlink($path);
+		}
+	}
+	$del = $db->prepare("DELETE FROM gsi_images WHERE item_id=:iid");
+	$del->bindValue(':iid', (int)$item_id, SQLITE3_INTEGER);
+	$del->execute();
+}
