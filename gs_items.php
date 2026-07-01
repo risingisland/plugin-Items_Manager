@@ -662,9 +662,27 @@ function gsi_handle_ajax($action) {
 			if ($file['size'] > 5 * 1024 * 1024) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_File_Size')]); exit; }
 			$ext	  = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 			$safe_ext = in_array($ext, ['jpg','jpeg','png','gif','webp']) ? $ext : 'jpg';
-			$filename = 'gsi_' . $item_id . '_' . uniqid() . '.' . $safe_ext;
+			// Sanitise original filename: lowercase, replace spaces/special chars with hyphens
+			$base     = strtolower(pathinfo($file['name'], PATHINFO_FILENAME));
+			$base     = preg_replace('/[^a-z0-9._-]/', '-', $base);
+			$base     = preg_replace('/-+/', '-', trim($base, '-'));
+			$base     = $base ?: 'image';
+			$filename = $base . '.' . $safe_ext;
+			// Handle filename collisions — append -1, -2 etc. if file already exists
+			if (file_exists(GSI_UPLOAD_DIR . $filename)) {
+				$i = 1;
+				while (file_exists(GSI_UPLOAD_DIR . $base . '-' . $i . '.' . $safe_ext)) { $i++; }
+				$filename = $base . '-' . $i . '.' . $safe_ext;
+			}
 			$dest	 = GSI_UPLOAD_DIR . $filename;
 			if (!move_uploaded_file($file['tmp_name'], $dest)) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Upload')]); exit; }
+			// Generate thumbnail the same way GS upload.php does, but using absolute path
+			// since relative require inside genStdThumb fails from plugin context
+			$imgmanip = GSADMININCPATH . 'imagemanipulation.php';
+			if (file_exists($imgmanip)) {
+				require_once($imgmanip);
+				genStdThumb('', $filename);
+			}
 			$db  = gsi_db();
 			$max = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_images WHERE item_id=" . $item_id) + 1;
 			$stmt = $db->prepare("INSERT INTO gsi_images (item_id,filename,sort_order) VALUES (:iid,:fn,:so)");
@@ -679,23 +697,9 @@ function gsi_handle_ajax($action) {
 		case 'delete_image': {
 			$id   = (int)($_POST['id'] ?? 0);
 			$db   = gsi_db();
-			$stmt = $db->prepare("SELECT filename FROM gsi_images WHERE id=:id LIMIT 1");
-			$stmt->bindValue(':id', $id, SQLITE3_INTEGER);
-			$row  = $stmt->execute()->fetchArray(SQLITE3_ASSOC);
-			if ($row) {
-				// Only delete the file if it is not referenced by any other item
-				$stmt2 = $db->prepare("SELECT COUNT(*) AS c FROM gsi_images WHERE filename=:fn AND id!=:id");
-				$stmt2->bindValue(':fn', $row['filename'], SQLITE3_TEXT);
-				$stmt2->bindValue(':id', $id,			  SQLITE3_INTEGER);
-				$cnt = $stmt2->execute()->fetchArray(SQLITE3_ASSOC)['c'] ?? 0;
-				if ($cnt == 0) {
-					$path = GSI_UPLOAD_DIR . $row['filename'];
-					if (file_exists($path)) @unlink($path);
-				}
-				$del = $db->prepare("DELETE FROM gsi_images WHERE id=:id");
-				$del->bindValue(':id', $id, SQLITE3_INTEGER);
-				$del->execute();
-			}
+			$del  = $db->prepare("DELETE FROM gsi_images WHERE id=:id");
+			$del->bindValue(':id', $id, SQLITE3_INTEGER);
+			$del->execute();
 			echo json_encode(['ok'=>true]);
 			exit;
 		}
@@ -744,21 +748,7 @@ function gsi_handle_ajax($action) {
 
 function gsi_delete_item_images($item_id) {
 	$db   = gsi_db();
-	$stmt = $db->prepare("SELECT id, filename FROM gsi_images WHERE item_id=:iid");
-	$stmt->bindValue(':iid', (int)$item_id, SQLITE3_INTEGER);
-	$res  = $stmt->execute();
-	while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
-		// Only unlink if no other item references this filename
-		$chk = $db->prepare("SELECT COUNT(*) AS c FROM gsi_images WHERE filename=:fn AND item_id!=:iid");
-		$chk->bindValue(':fn',  $row['filename'],	SQLITE3_TEXT);
-		$chk->bindValue(':iid', (int)$item_id,	   SQLITE3_INTEGER);
-		$cnt = $chk->execute()->fetchArray(SQLITE3_ASSOC)['c'] ?? 0;
-		if ($cnt == 0) {
-			$path = GSI_UPLOAD_DIR . $row['filename'];
-			if (file_exists($path)) @unlink($path);
-		}
-	}
-	$del = $db->prepare("DELETE FROM gsi_images WHERE item_id=:iid");
+	$del  = $db->prepare("DELETE FROM gsi_images WHERE item_id=:iid");
 	$del->bindValue(':iid', (int)$item_id, SQLITE3_INTEGER);
 	$del->execute();
 }
