@@ -18,6 +18,8 @@ define('GSI_PLUGIN_URL', $SITEURL . 'plugins/' . GSI_SLUG . '/');
 // Images live in standard GS uploads folder
 define('GSI_UPLOAD_DIR', GSDATAUPLOADPATH);
 define('GSI_UPLOAD_URL', $SITEURL . 'data/uploads/');
+define('GSI_THUMB_DIR',  GSTHUMBNAILPATH);
+define('GSI_THUMB_URL',  $SITEURL . 'data/thumbs/');
 
 // ─── Bootstrap ───────────────────────────────────────────────────────────────
 
@@ -228,6 +230,18 @@ function gsi_item_link_url($item) {
 }
 
 // Return list of image files from GS uploads directory, including subfolders
+// Build thumbnail URL for a filename. Falls back to full-size if thumb doesn't exist.
+function gsi_thumb_url($filename) {
+	$parts    = explode('/', $filename);
+	$basename = array_pop($parts);
+	$subdir   = count($parts) ? implode('/', $parts) . '/' : '';
+	$thumb_file = GSI_THUMB_DIR . $subdir . 'thumbnail.' . $basename;
+	if (file_exists($thumb_file)) {
+		return GSI_THUMB_URL . implode('/', array_map('rawurlencode', explode('/', $subdir . 'thumbnail.' . $basename)));
+	}
+	return GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $filename)));
+}
+
 function gsi_get_upload_images() {
 	$images  = [];
 	$allowed = ['jpg','jpeg','png','gif','webp'];
@@ -406,12 +420,13 @@ function gsi_render_item($item, $images, $layout, $group_image_side) {
 				<div class="splide__track">
 					<ul class="splide__list">
 						<?php foreach ($images as $img):
-							$img_url = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['filename'])));
-							$alt	 = $img['alt_text'] !== '' ? $img['alt_text'] : $item['title'];
+							$img_url   = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['filename'])));
+							$thumb_url = gsi_thumb_url($img['filename']);
+							$alt       = $img['alt_text'] !== '' ? $img['alt_text'] : $item['title'];
 						?>
 						<li class="splide__slide">
 							<a href="<?= $img_url ?>" data-glightbox="description: <?= htmlspecialchars($item['title']) ?>" class="gsi-lightbox-link">
-								<img src="<?= $img_url ?>" alt="<?= htmlspecialchars($alt) ?>" loading="lazy">
+								<img src="<?= $thumb_url ?>" alt="<?= htmlspecialchars($alt) ?>" loading="lazy">
 							</a>
 						</li>
 						<?php endforeach ?>
