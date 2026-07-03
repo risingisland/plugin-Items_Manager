@@ -5,7 +5,7 @@ Plugin Name: Items Manager
 Description: Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)
 Version: 1.0
 Author: risingisland
-Author URI: https://getsimple-ce.ovh/donate
+Author URI: https://ko-fi.com/ericmontgomery
 */
 
 i18n_merge('gs_items') || i18n_merge('gs_items', 'en_US');
@@ -28,7 +28,7 @@ register_plugin(
 	'Items Manager',
 	'1.0',
 	'risingisland',
-	'https://getsimple-ce.ovh/donate',
+	'https://ko-fi.com/ericmontgomery',
 	'Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)',
 	'pages',
 	'gsi_admin_page'
