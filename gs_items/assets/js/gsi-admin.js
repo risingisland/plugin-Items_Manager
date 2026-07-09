@@ -403,7 +403,7 @@ function gsiFbRenderGrid() {
 	}
 
 	if (crumb) {
-		var html = '<span class="gsi-fb-crumb-item'+ (_fbFolder===''?' active':'')+'" onclick="gsiFbNav(\'\')">uploads</span>';
+		var html = '<svg style="vertical-align:middle;" width="16" height="16" viewBox="0 0 24 24" fill="#f59e0b"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"></path></svg> <span class="gsi-fb-crumb-item'+ (_fbFolder===''?' active':'')+'" onclick="gsiFbNav(\'\')">uploads</span>';
 		if (_fbFolder) {
 			var parts = _fbFolder.split('/');
 			var built = '';
