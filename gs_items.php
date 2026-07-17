@@ -76,6 +76,7 @@ function gsi_init_db() {
 			description TEXT	NOT NULL DEFAULT '',
 			layout	  TEXT	NOT NULL DEFAULT 'half',
 			image_side  TEXT	NOT NULL DEFAULT 'left',
+			enable_price INTEGER NOT NULL DEFAULT 0,
 			sort_order  INTEGER NOT NULL DEFAULT 0,
 			created	 INTEGER NOT NULL DEFAULT (strftime('%s','now')),
 			updated	 INTEGER NOT NULL DEFAULT (strftime('%s','now'))
@@ -91,6 +92,8 @@ function gsi_init_db() {
 			link_label  TEXT	NOT NULL DEFAULT '',
 			is_special  INTEGER NOT NULL DEFAULT 0,
 			image_side  TEXT	NOT NULL DEFAULT '',
+			price	   TEXT	NOT NULL DEFAULT '',
+			new_price   TEXT	NOT NULL DEFAULT '',
 			sort_order  INTEGER NOT NULL DEFAULT 0,
 			created	 INTEGER NOT NULL DEFAULT (strftime('%s','now')),
 			updated	 INTEGER NOT NULL DEFAULT (strftime('%s','now'))
@@ -109,6 +112,20 @@ function gsi_init_db() {
 	while ($row = $res->fetchArray(SQLITE3_ASSOC)) { $cols[] = $row['name']; }
 	if (!in_array('image_side', $cols)) {
 		$db->exec("ALTER TABLE gsi_items ADD COLUMN image_side TEXT NOT NULL DEFAULT ''");
+	}
+	if (!in_array('price', $cols)) {
+		$db->exec("ALTER TABLE gsi_items ADD COLUMN price TEXT NOT NULL DEFAULT ''");
+	}
+	if (!in_array('new_price', $cols)) {
+		$db->exec("ALTER TABLE gsi_items ADD COLUMN new_price TEXT NOT NULL DEFAULT ''");
+	}
+
+	// Migration: add enable_price to existing installs that predate this feature
+	$gcols = [];
+	$gres  = $db->query("PRAGMA table_info(gsi_groups)");
+	while ($row = $gres->fetchArray(SQLITE3_ASSOC)) { $gcols[] = $row['name']; }
+	if (!in_array('enable_price', $gcols)) {
+		$db->exec("ALTER TABLE gsi_groups ADD COLUMN enable_price INTEGER NOT NULL DEFAULT 0");
 	}
 }
 
@@ -227,6 +244,26 @@ function gsi_item_link_url($item) {
 		return $item['link_url'];
 	}
 	return '';
+}
+
+// Pull a numeric value out of a free-typed price string, e.g. "$1,299.99" -> 1299.99
+// Returns null if nothing numeric could be found.
+function gsi_extract_price_number($str) {
+	if (!preg_match('/\d[\d.,]*/', (string)$str, $m)) return null;
+	$num = $m[0];
+	// Keep only the last "." or "," as the decimal point; strip the rest (thousands separators)
+	$num = preg_replace('/[.,](?=.*[.,])/', '', $num);
+	$num = str_replace(',', '.', $num);
+	return is_numeric($num) ? (float)$num : null;
+}
+
+// Returns integer percent discount, or null if it can't be computed (non-numeric
+// input, or the "new" price isn't actually lower than the original).
+function gsi_price_discount_percent($price_str, $new_price_str) {
+	$price = gsi_extract_price_number($price_str);
+	$new   = gsi_extract_price_number($new_price_str);
+	if ($price === null || $new === null || $price <= 0 || $new >= $price) return null;
+	return (int)round((($price - $new) / $price) * 100);
 }
 
 // Return list of image files from GS uploads directory, including subfolders
@@ -361,22 +398,29 @@ function gsi_render_specials($layout = 'half', $image_side = 'left', $show_group
 	$items = gsi_get_specials();
 	if (empty($items)) return '<!-- gs_items_specials: no special items found -->';
 
-	// If show_group, fetch group names for labelling
-	$group_names = [];
-	if ($show_group) {
-		foreach (gsi_get_groups() as $g) { $group_names[$g['id']] = $g['name']; }
+	// Fetch group names (for labelling) and price-enabled flags, keyed by group id
+	$group_names		 = [];
+	$group_price_enabled = [];
+	foreach (gsi_get_groups() as $g) {
+		$group_names[$g['id']]		  = $g['name'];
+		$group_price_enabled[$g['id']] = !empty($g['enable_price']);
 	}
 
 	ob_start();
 	gsi_enqueue_assets();
 	echo '<div class="gsi-group gsi-specials gsi-layout-' . htmlspecialchars($layout) . '">';
+	$alternate = ($image_side === 'alternate');
+	$i = 0;
 	foreach ($items as $item) {
-		// Per-item image_side override still applies; fall back to shortcode param
-		$item_side = ($layout === 'full' && $item['image_side'] !== '') ? $item['image_side'] : $image_side;
+		// Per-item image_side override still applies; fall back to shortcode param (which may itself be "alternate")
+		$default_side = $alternate ? ($i % 2 === 0 ? 'left' : 'right') : $image_side;
+		$item_side = ($layout === 'full' && $item['image_side'] !== '') ? $item['image_side'] : $default_side;
 		// Inject group label into item for rendering
 		$item['_group_label'] = ($show_group && isset($group_names[$item['group_id']]))
 			? $group_names[$item['group_id']] : '';
-		gsi_render_item($item, gsi_get_images($item['id']), $layout, $item_side);
+		$item_enable_price = $group_price_enabled[$item['group_id']] ?? false;
+		gsi_render_item($item, gsi_get_images($item['id']), $layout, $item_side, $item_enable_price);
+		$i++;
 	}
 	echo '</div>';
 	return ob_get_clean();
@@ -389,15 +433,20 @@ function gsi_render_group($group) {
 	gsi_enqueue_assets();
 	$layout	 = $group['layout']	 ?: 'half';
 	$image_side = $group['image_side'] ?: 'left';
+	$alternate  = ($image_side === 'alternate');
+	$enable_price = !empty($group['enable_price']);
 	echo '<div class="gsi-group gsi-layout-' . htmlspecialchars($layout) . '" data-group="' . (int)$group['id'] . '">';
+	$i = 0;
 	foreach ($items as $item) {
-		gsi_render_item($item, gsi_get_images($item['id']), $layout, $image_side);
+		$default_side = $alternate ? ($i % 2 === 0 ? 'left' : 'right') : $image_side;
+		gsi_render_item($item, gsi_get_images($item['id']), $layout, $default_side, $enable_price);
+		$i++;
 	}
 	echo '</div>';
 	return ob_get_clean();
 }
 
-function gsi_render_item($item, $images, $layout, $group_image_side) {
+function gsi_render_item($item, $images, $layout, $group_image_side, $enable_price = false) {
 	$item_id	= (int)$item['id'];
 	$has_images = !empty($images);
 	$link_url   = gsi_item_link_url($item);
@@ -448,6 +497,19 @@ function gsi_render_item($item, $images, $layout, $group_image_side) {
 			<?php endif ?>
 			<?php if ($link_url !== ''): ?>
 			<a class="gsi-item-link" href="<?= htmlspecialchars($link_url) ?>"<?= $item['link_type'] === 'external' ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= $link_label ?></a>
+			<?php endif ?>
+			<?php if ($enable_price && ($item['price'] !== '' || $item['new_price'] !== '')): ?>
+			<div class="gsi-item-price-row">
+				<?php if ($item['new_price'] !== '' && $item['price'] !== ''):
+					$discount = gsi_price_discount_percent($item['price'], $item['new_price']);
+				?>
+				<span class="gsi-price-new"><?= htmlspecialchars($item['new_price']) ?></span>
+				<span class="gsi-price-old"><?= htmlspecialchars($item['price']) ?></span>
+				<?php if ($discount !== null): ?><span class="gsi-price-discount">-<?= $discount ?>%</span><?php endif ?>
+				<?php elseif ($item['price'] !== ''): ?>
+				<span class="gsi-price-current"><?= htmlspecialchars($item['price']) ?></span>
+				<?php endif ?>
+			</div>
 			<?php endif ?>
 		</div>
 	</div>
@@ -509,27 +571,30 @@ function gsi_handle_ajax($action) {
 			$name		= trim(strip_tags($_POST['name']		?? ''));
 			$description = trim($_POST['description']			?? '');
 			$layout	  = in_array($_POST['layout'] ?? '', ['full','half','third']) ? $_POST['layout'] : 'half';
-			$image_side  = ($_POST['image_side'] ?? 'left') === 'right' ? 'right' : 'left';
+			$image_side  = in_array($_POST['image_side'] ?? '', ['left','right','alternate']) ? $_POST['image_side'] : 'left';
+			$enable_price = empty($_POST['enable_price']) ? 0 : 1;
 			if (!$name) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Name_Req')]); exit; }
 			$db   = gsi_db();
 			$slug = gsi_unique_slug($name, $id);
 			if ($id) {
-				$stmt = $db->prepare("UPDATE gsi_groups SET name=:n,slug=:s,description=:d,layout=:l,image_side=:is,updated=strftime('%s','now') WHERE id=:id");
+				$stmt = $db->prepare("UPDATE gsi_groups SET name=:n,slug=:s,description=:d,layout=:l,image_side=:is,enable_price=:ep,updated=strftime('%s','now') WHERE id=:id");
 				$stmt->bindValue(':n',  $name,		SQLITE3_TEXT);
 				$stmt->bindValue(':s',  $slug,		SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
 				$stmt->bindValue(':l',  $layout,	  SQLITE3_TEXT);
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
+				$stmt->bindValue(':ep', $enable_price, SQLITE3_INTEGER);
 				$stmt->bindValue(':id', $id,		  SQLITE3_INTEGER);
 				$stmt->execute();
 			} else {
 				$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_groups") + 1;
-				$stmt = $db->prepare("INSERT INTO gsi_groups (name,slug,description,layout,image_side,sort_order) VALUES (:n,:s,:d,:l,:is,:so)");
+				$stmt = $db->prepare("INSERT INTO gsi_groups (name,slug,description,layout,image_side,enable_price,sort_order) VALUES (:n,:s,:d,:l,:is,:ep,:so)");
 				$stmt->bindValue(':n',  $name,		SQLITE3_TEXT);
 				$stmt->bindValue(':s',  $slug,		SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
 				$stmt->bindValue(':l',  $layout,	  SQLITE3_TEXT);
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
+				$stmt->bindValue(':ep', $enable_price, SQLITE3_INTEGER);
 				$stmt->bindValue(':so', $max,		 SQLITE3_INTEGER);
 				$stmt->execute();
 				$id = $db->lastInsertRowID();
@@ -584,9 +649,15 @@ function gsi_handle_ajax($action) {
 			if ($link_type === 'external' && $link_url !== '' && !filter_var($link_url, FILTER_VALIDATE_URL)) {
 				echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Invalid_URL')]); exit;
 			}
+			// Price fields are only present in the POST when the group has price fields
+			// enabled (the modal doesn't render them otherwise). If they're absent, keep
+			// whatever is already stored rather than wiping it out.
+			$existing_item = $id ? gsi_get_item($id) : null;
+			$price	 = array_key_exists('price', $_POST)	 ? trim(strip_tags($_POST['price']))	 : ($existing_item['price']	 ?? '');
+			$new_price = array_key_exists('new_price', $_POST) ? trim(strip_tags($_POST['new_price'])) : ($existing_item['new_price'] ?? '');
 			$db = gsi_db();
 			if ($id) {
-				$stmt = $db->prepare("UPDATE gsi_items SET title=:t,description=:d,link_type=:lt,link_page=:lp,link_url=:lu,link_label=:ll,is_special=:sp,image_side=:is,updated=strftime('%s','now') WHERE id=:id");
+				$stmt = $db->prepare("UPDATE gsi_items SET title=:t,description=:d,link_type=:lt,link_page=:lp,link_url=:lu,link_label=:ll,is_special=:sp,image_side=:is,price=:pr,new_price=:np,updated=strftime('%s','now') WHERE id=:id");
 				$stmt->bindValue(':t',  $title,	   SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
 				$stmt->bindValue(':lt', $link_type,   SQLITE3_TEXT);
@@ -595,11 +666,13 @@ function gsi_handle_ajax($action) {
 				$stmt->bindValue(':ll', $link_label,  SQLITE3_TEXT);
 				$stmt->bindValue(':sp', $is_special,  SQLITE3_INTEGER);
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
+				$stmt->bindValue(':pr', $price,	   SQLITE3_TEXT);
+				$stmt->bindValue(':np', $new_price,   SQLITE3_TEXT);
 				$stmt->bindValue(':id', $id,		  SQLITE3_INTEGER);
 				$stmt->execute();
 			} else {
 				$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_items WHERE group_id=" . (int)$group_id) + 1;
-				$stmt = $db->prepare("INSERT INTO gsi_items (group_id,title,description,link_type,link_page,link_url,link_label,is_special,image_side,sort_order) VALUES (:gid,:t,:d,:lt,:lp,:lu,:ll,:sp,:is,:so)");
+				$stmt = $db->prepare("INSERT INTO gsi_items (group_id,title,description,link_type,link_page,link_url,link_label,is_special,image_side,price,new_price,sort_order) VALUES (:gid,:t,:d,:lt,:lp,:lu,:ll,:sp,:is,:pr,:np,:so)");
 				$stmt->bindValue(':gid', $group_id,   SQLITE3_INTEGER);
 				$stmt->bindValue(':t',   $title,	  SQLITE3_TEXT);
 				$stmt->bindValue(':d',   $description,SQLITE3_TEXT);
@@ -609,6 +682,8 @@ function gsi_handle_ajax($action) {
 				$stmt->bindValue(':ll',  $link_label, SQLITE3_TEXT);
 				$stmt->bindValue(':sp',  $is_special, SQLITE3_INTEGER);
 				$stmt->bindValue(':is',  $image_side, SQLITE3_TEXT);
+				$stmt->bindValue(':pr',  $price,	  SQLITE3_TEXT);
+				$stmt->bindValue(':np',  $new_price,  SQLITE3_TEXT);
 				$stmt->bindValue(':so',  $max,		SQLITE3_INTEGER);
 				$stmt->execute();
 				$id = $db->lastInsertRowID();

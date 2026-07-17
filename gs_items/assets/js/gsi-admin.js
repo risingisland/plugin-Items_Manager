@@ -3,6 +3,7 @@ var _appData	   = document.getElementById('gsi-app-data');
 var GSI_AJAX	   = _appData ? _appData.dataset.ajax : '?id=gs_items&gsi_action=';
 var GSI_GROUP_ID   = _appData && _appData.dataset.groupId !== '' ? parseInt(_appData.dataset.groupId) : null;
 var GSI_GROUP_LAYOUT = _appData ? _appData.dataset.groupLayout : 'half';
+var GSI_GROUP_ENABLE_PRICE = _appData ? parseInt(_appData.dataset.groupEnablePrice || '0') : 0;
 var GSI_UPLOAD_URL = _appData ? _appData.dataset.uploadUrl : '';
 
 // ── Toast ──────────────────────────────────────────────────────────────────────
@@ -89,15 +90,18 @@ function gsiSaveGroup() {
 	var sideEl	 = document.querySelector('input[name="gsi_image_side"]:checked');
 	var layout	 = layoutEl ? layoutEl.value : 'half';
 	var image_side = sideEl   ? sideEl.value   : 'left';
+	var enablePriceEl = document.getElementById('gsi-group-enable-price');
+	var enable_price = enablePriceEl && enablePriceEl.checked ? 1 : 0;
 	if (!name) { gsiToast(LANG.lang_js_Group_Name_Req, 'err'); return; }
 	var btn = document.getElementById('gsi-save-group-btn');
 	btn.disabled = true; btn.textContent = LANG.lang_js_Saving;
-	fetch(GSI_AJAX + 'save_group', {method:'POST', body: new URLSearchParams({id: GSI_GROUP_ID||0, name: name, description: desc, layout: layout, image_side: image_side})})
+	fetch(GSI_AJAX + 'save_group', {method:'POST', body: new URLSearchParams({id: GSI_GROUP_ID||0, name: name, description: desc, layout: layout, image_side: image_side, enable_price: enable_price})})
 	.then(function(r){ return r.json(); }).then(function(d) {
 		btn.disabled = false;
 		btn.textContent = LANG.lang_js_Save_Changes;
 		if (d.ok) {
 			gsiToast(LANG.lang_js_Group_Saved, 'ok');
+			GSI_GROUP_ENABLE_PRICE = enable_price;
 			if (!GSI_GROUP_ID) {
 				window.location = '?id=gs_items&gsi_view=edit_group&group_id=' + d.id;
 			} else {
@@ -129,7 +133,7 @@ function gsiDeleteItem(id, name) {
 var _gsiPages   = null;
 var _uploadSort = null;
 
-function gsiItemModalOpen(itemId, groupId, groupLayout) {
+function gsiItemModalOpen(itemId, groupId, groupLayout, enablePrice) {
 	var body = document.getElementById('gsi-item-modal-body');
 	document.getElementById('gsi-item-modal-title').textContent = itemId ? LANG.lang_js_Edit_Item : LANG.lang_js_Add_Item;
 	body.innerHTML = '<div class="gsi-loading">'+LANG.lang_js_Loading+'</div>';
@@ -146,7 +150,7 @@ function gsiItemModalOpen(itemId, groupId, groupLayout) {
 	Promise.all([loadPages, loadItem]).then(function(results) {
 		var pages	= results[0];
 		var itemData = results[1];
-		body.innerHTML = gsiItemForm(itemData.item, groupId, groupLayout, pages);
+		body.innerHTML = gsiItemForm(itemData.item, groupId, groupLayout, pages, !!enablePrice);
 		gsiInitItemForm(itemData.item);
 	});
 }
@@ -159,7 +163,7 @@ function gsiEsc(str) {
 	return String(str==null?'':str).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
-function gsiItemForm(item, groupId, groupLayout, pages) {
+function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 	var v		 = item || {};
 	var linkType  = v.link_type  || 'none';
 	var linkPage  = v.link_page  || '';
@@ -167,6 +171,16 @@ function gsiItemForm(item, groupId, groupLayout, pages) {
 	var linkLabel = v.link_label || '';
 	var isSpecial = v.is_special ? 'checked' : '';
 	var itemSide  = v.image_side || '';
+
+	var priceHtml = '';
+	if (enablePrice) {
+		priceHtml = '<div class="gsi-form-row-2">'
+			+'<div class="gsi-field"><label>'+LANG.lang_js_Price+' <span class="gsi-field-hint">'+LANG.lang_js_Price_Hint+'</span></label>'
+			+'<input type="text" id="gsi-item-price" value="'+gsiEsc(v.price||'')+'" placeholder="'+LANG.lang_js_Price_Ph+'"></div>'
+			+'<div class="gsi-field"><label>'+LANG.lang_js_New_Price+' <span class="gsi-field-hint">'+LANG.lang_js_New_Price_Hint+'</span></label>'
+			+'<input type="text" id="gsi-item-new-price" value="'+gsiEsc(v.new_price||'')+'" placeholder="'+LANG.lang_js_New_Price_Ph+'"></div>'
+			+'</div>';
+	}
 
 	var pageOptions = '<option value="">— Select a page —</option>';
 	Object.entries(pages).forEach(function(entry) {
@@ -200,6 +214,7 @@ function gsiItemForm(item, groupId, groupLayout, pages) {
 		+'<div class="gsi-field"><label>'+LANG.lang_js_Description+'</label>'
 		+'<div id="gsi-item-desc" data-tiny-editor data-formatblock="no" data-fontname="no" class="gsi-tiny-editor">'+( v.description||'')+'</div>'
 		+'</div>'
+		+priceHtml
 		+'<div class="gsi-field"><label>Link</label>'
 		+'<div class="gsi-link-type-tabs">'
 		+'<button type="button" class="gsi-link-tab '+(linkType==='none'?'active':'')+'" data-type="none" onclick="gsiLinkTab(\'none\')">'+LANG.lang_js_No_Link+'</button>'
@@ -299,11 +314,18 @@ function gsiSaveItem() {
 	if (!title) { gsiToast(LANG.lang_js_Title_Req, 'err'); return; }
 	var btn = document.getElementById('gsi-save-item-btn');
 	btn.disabled = true; btn.textContent = LANG.lang_js_Saving;
-	fetch(GSI_AJAX+'save_item', {method:'POST', body: new URLSearchParams({
+	var params = {
 		id:itemId, group_id:groupId, title:title, description:desc,
 		link_type:linkType, link_page:linkPage, link_url:linkUrl,
 		link_label:linkLabel, is_special:isSpecial, image_side:imageSide
-	})})
+	};
+	// Price fields only exist in the DOM when the group has price fields enabled -
+	// omit them entirely otherwise so the backend leaves any stored values untouched.
+	var priceEl	= document.getElementById('gsi-item-price');
+	var newPriceEl = document.getElementById('gsi-item-new-price');
+	if (priceEl)	params.price	 = priceEl.value.trim();
+	if (newPriceEl) params.new_price = newPriceEl.value.trim();
+	fetch(GSI_AJAX+'save_item', {method:'POST', body: new URLSearchParams(params)})
 	.then(function(r){ return r.json(); }).then(function(d) {
 		btn.disabled = false;
 		if (d.ok) {

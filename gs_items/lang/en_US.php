@@ -31,6 +31,9 @@ $i18n = [
 	'lang_Image_Pos_Hint'		=> 'can be overridden per item',
 	'lang_Image_Left'			=> 'Image left',
 	'lang_Image_Right'			=> 'Image right',
+	'lang_Image_Alternate'		=> 'Alternate',
+	'lang_Enable_Price_Fields'		=> 'Enable Price Fields',
+	'lang_Enable_Price_Fields_Hint'	=> 'adds Price & New Price fields to items in this group, shown below the link',
 	'lang_Save_Changes'			=> 'Save Changes',
 	'lang_Create_Group_Btn'		=> 'Create Group',
 	'lang_Cancel'				=> 'Cancel',
@@ -147,6 +150,12 @@ $i18n = [
 	'lang_js_Cancel'			=> 'Cancel',
 	'lang_js_Edit_Item'			=> 'Edit Item',
 	'lang_js_Add_Item'			=> 'Add Item',
+	'lang_js_Price'				=> 'Price',
+	'lang_js_Price_Hint'		=> 'e.g. $19.99',
+	'lang_js_Price_Ph'			=> '$19.99',
+	'lang_js_New_Price'			=> 'New Price',
+	'lang_js_New_Price_Hint'	=> 'optional - shows a discount badge',
+	'lang_js_New_Price_Ph'		=> '$14.99',
 	
 	// Backend AJAX error messages
 	'lang_err_Title_Req'		=> 'Title is required',

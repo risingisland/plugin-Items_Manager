@@ -189,6 +189,40 @@
 }
 .gsi-item-link:hover::after { transform: translateX(3px); }
 
+/* ── Price ────────────────────────────────────────────────────────────────── */
+.gsi-item-price-row {
+	margin-top: .4rem;
+	text-align: right;
+	font-size: .95rem;
+	line-height: 1.4;
+}
+.gsi-price-old {
+	text-decoration: line-through;
+	color: #9ca3af;
+	font-size: .85em;
+}
+.gsi-price-new {
+	color: #dc2626;
+	font-weight: 700;
+	margin-right: .4rem;
+}
+.gsi-price-current {
+	color: #111827;
+	font-weight: 700;
+}
+.gsi-price-discount {
+	display: inline-block;
+	margin-left: .4rem;
+	background: #fef2f2;
+	color: #dc2626;
+	border: 1px solid #fecaca;
+	border-radius: 4px;
+	font-size: .7rem;
+	font-weight: 700;
+	padding: .1rem .4rem;
+	vertical-align: middle;
+}
+
 /* ── Special badge ────────────────────────────────────────────────────────── */
 .gsi-special-badge {
 	display: inline-flex;

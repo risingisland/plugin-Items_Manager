@@ -107,7 +107,7 @@ $image_side = $group['image_side'] ?? 'left';
 		</div>
 	</div>
 	<?php if (!$is_new): ?>
-	<button class="btn btn-primary" onclick="gsiItemModalOpen(0, <?= $group_id ?>, '<?= $layout ?>')">
+	<button class="btn btn-primary" onclick="gsiItemModalOpen(0, <?= $group_id ?>, '<?= $layout ?>', GSI_GROUP_ENABLE_PRICE)">
 		<svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
 		<?= i18n_r('gs_items/lang_Add_Item') ?>
 	</button>
@@ -146,6 +146,14 @@ $image_side = $group['image_side'] ?? 'left';
 		<textarea id="gsi-group-desc" rows="2" placeholder="Internal notes about this group…"><?= htmlspecialchars($group['description'] ?? '') ?></textarea>
 	</div>
 
+	<div class="gsi-field gsi-field-check">
+		<label class="gsi-check-label">
+			<input type="checkbox" id="gsi-group-enable-price" <?= !empty($group['enable_price']) ? 'checked' : '' ?>>
+			<?= i18n_r('gs_items/lang_Enable_Price_Fields') ?>
+		</label>
+		<p class="gsi-field-hint" style="margin:.3rem 0 0 1.5rem"><?= i18n_r('gs_items/lang_Enable_Price_Fields_Hint') ?></p>
+	</div>
+
 	<div class="gsi-field">
 		<label><?= i18n_r('gs_items/lang_Card_Layout') ?></label>
 		<div class="gsi-layout-picker">
@@ -180,6 +188,11 @@ $image_side = $group['image_side'] ?? 'left';
 				<svg width="40" height="22" viewBox="0 0 40 22"><rect x=".5" y=".5" width="39" height="21" rx="2.5" fill="#f8faff" stroke="#c7d7fb" stroke-width="1"/><rect x="24" y="2" width="14" height="18" rx="1.5" fill="#c7d7fb"/><rect x="3" y="4" width="19" height="4" rx="1" fill="#2764e7" opacity=".6"/><rect x="3" y="10" width="19" height="3" rx="1" fill="#9ca3af" opacity=".4"/><rect x="3" y="15" width="13" height="3" rx="1" fill="#9ca3af" opacity=".4"/></svg>
 				<?= i18n_r('gs_items/lang_Image_Right') ?>
 			</label>
+			<label class="gsi-radio-opt <?= $image_side==='alternate' ? 'active':'' ?>">
+				<input type="radio" name="gsi_image_side" value="alternate" <?= $image_side==='alternate' ? 'checked':'' ?>>
+				<svg width="40" height="22" viewBox="0 0 40 22"><rect x=".5" y=".5" width="39" height="21" rx="2.5" fill="#f8faff" stroke="#c7d7fb" stroke-width="1"/><rect x="2" y="2" width="8" height="8" rx="1" fill="#c7d7fb"/><rect x="12" y="3" width="26" height="2.5" rx="1" fill="#2764e7" opacity=".6"/><rect x="12" y="7" width="18" height="2" rx="1" fill="#9ca3af" opacity=".4"/><rect x="30" y="12" width="8" height="8" rx="1" fill="#c7d7fb"/><rect x="2" y="13" width="26" height="2.5" rx="1" fill="#2764e7" opacity=".6"/><rect x="2" y="17" width="18" height="2" rx="1" fill="#9ca3af" opacity=".4"/></svg>
+				<?= i18n_r('gs_items/lang_Image_Alternate') ?>
+			</label>
 		</div>
 	</div>
 
@@ -199,7 +212,7 @@ $image_side = $group['image_side'] ?? 'left';
 <div class="gsi-card">
 	<div class="gsi-card-title-row">
 		<h3 class="gsi-card-title"><?= i18n_r('gs_items/lang_Items') ?> <span class="gsi-count-chip"><?= count($items) ?></span></h3>
-		<button class="btn btn-primary btn-sm" onclick="gsiItemModalOpen(0, <?= $group_id ?>, '<?= $layout ?>')">
+		<button class="btn btn-primary btn-sm" onclick="gsiItemModalOpen(0, <?= $group_id ?>, '<?= $layout ?>', GSI_GROUP_ENABLE_PRICE)">
 			<svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
 			<?= i18n_r('gs_items/lang_Add_Item') ?>
 		</button>
@@ -236,7 +249,7 @@ $image_side = $group['image_side'] ?? 'left';
 			</span>
 		</div>
 		<div class="gsi-item-actions">
-			<button class="btn btn-edit btn-sm" onclick="gsiItemModalOpen(<?= $it['id'] ?>, <?= $group_id ?>, '<?= $layout ?>')">
+			<button class="btn btn-edit btn-sm" onclick="gsiItemModalOpen(<?= $it['id'] ?>, <?= $group_id ?>, '<?= $layout ?>', GSI_GROUP_ENABLE_PRICE)">
 				<svg width="12" height="12" viewBox="0 0 24 24"><path fill="currentColor" d="m14.06 9 .94.94L5.92 19H5v-.92zm3.6-6c-.25 0-.51.1-.7.29l-1.83 1.83 3.75 3.75 1.83-1.83c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.2-.2-.45-.29-.71-.29m-3.6 3.19L3 17.25V21h3.75L17.81 9.94z"/></svg>
 				<?= i18n_r('gs_items/lang_Edit') ?>
 			</button>
@@ -258,12 +271,13 @@ $image_side = $group['image_side'] ?? 'left';
 	data-ajax="?id=gs_items&gsi_action="
 	data-group-id="<?= $is_new ? '' : $group_id ?>"
 	data-group-layout="<?= htmlspecialchars($layout) ?>"
+	data-group-enable-price="<?= (int)($group['enable_price'] ?? 0) ?>"
 	data-upload-url="<?= htmlspecialchars(GSI_UPLOAD_URL) ?>"
 	style="display:none"></div>
 	
 <script>
 const LANG = <?php echo json_encode(array_combine(
-	$gsi_js_keys = ['lang_js_Order_Saved','lang_js_Group_Name_Req','lang_js_Saving','lang_js_Save_Changes','lang_js_Group_Saved','lang_js_Save_Failed','lang_js_Item_Deleted','lang_js_Delete_Failed','lang_js_Delete_Item','lang_js_Delete_Item_Msg','lang_js_Title_Req','lang_js_Item_Saved_Images','lang_js_Item_Saved','lang_js_Save_First','lang_js_Done','lang_js_Edit_Item','lang_js_Add_Item','lang_js_Save_Item','lang_js_No_Item_ID','lang_js_Image_Added','lang_js_Add_Failed','lang_js_Save_Upload_First','lang_js_Uploading','lang_js_Loading','lang_js_Loading_Images','lang_js_No_Images','lang_js_No_Link','lang_js_Internal_Page','lang_js_External_URL','lang_js_Link_Label','lang_js_Link_Placeholder','lang_js_Use_Group_Default','lang_js_Image_Left','lang_js_Image_Right','lang_js_Image_Pos','lang_js_Image_Pos_Hint','lang_js_Images','lang_js_Images_Hint','lang_js_Add_Images','lang_js_Mark_Special','lang_js_Special_Hint','lang_js_Description','lang_js_Cancel','lang_js_Item_Title_Ph','lang_js_Remove'],
+	$gsi_js_keys = ['lang_js_Order_Saved','lang_js_Group_Name_Req','lang_js_Saving','lang_js_Save_Changes','lang_js_Group_Saved','lang_js_Save_Failed','lang_js_Item_Deleted','lang_js_Delete_Failed','lang_js_Delete_Item','lang_js_Delete_Item_Msg','lang_js_Title_Req','lang_js_Item_Saved_Images','lang_js_Item_Saved','lang_js_Save_First','lang_js_Done','lang_js_Edit_Item','lang_js_Add_Item','lang_js_Save_Item','lang_js_No_Item_ID','lang_js_Image_Added','lang_js_Add_Failed','lang_js_Save_Upload_First','lang_js_Uploading','lang_js_Loading','lang_js_Loading_Images','lang_js_No_Images','lang_js_No_Link','lang_js_Internal_Page','lang_js_External_URL','lang_js_Link_Label','lang_js_Link_Placeholder','lang_js_Use_Group_Default','lang_js_Image_Left','lang_js_Image_Right','lang_js_Image_Pos','lang_js_Image_Pos_Hint','lang_js_Images','lang_js_Images_Hint','lang_js_Add_Images','lang_js_Mark_Special','lang_js_Special_Hint','lang_js_Description','lang_js_Cancel','lang_js_Item_Title_Ph','lang_js_Remove','lang_js_Price','lang_js_Price_Hint','lang_js_Price_Ph','lang_js_New_Price','lang_js_New_Price_Hint','lang_js_New_Price_Ph'],
 	array_map(function($k){ return i18n_r('gs_items/'.$k); }, $gsi_js_keys)
 )); ?>;
 </script>

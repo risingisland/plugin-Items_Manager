@@ -31,6 +31,9 @@ $i18n = [
 	'lang_Image_Pos_Hint'		=> 'se puede cambiar por elemento',
 	'lang_Image_Left'			=> 'Imagen a la izquierda',
 	'lang_Image_Right'			=> 'Imagen a la derecha',
+	'lang_Image_Alternate'		=> 'Alternar',
+	'lang_Enable_Price_Fields'		=> 'Habilitar Campos de Precio',
+	'lang_Enable_Price_Fields_Hint'	=> 'añade los campos Precio y Precio Nuevo a los elementos de este grupo, mostrados debajo del enlace',
 	'lang_Save_Changes'			=> 'Guardar Cambios',
 	'lang_Create_Group_Btn'		=> 'Crear Grupo',
 	'lang_Cancel'				=> 'Cancelar',
@@ -147,6 +150,12 @@ $i18n = [
 	'lang_js_Cancel'			=> 'Cancelar',
 	'lang_js_Edit_Item'			=> 'Editar Elemento',
 	'lang_js_Add_Item'			=> 'Añadir Elemento',
+	'lang_js_Price'				=> 'Precio',
+	'lang_js_Price_Hint'		=> 'ej. 19,99 €',
+	'lang_js_Price_Ph'			=> '19,99 €',
+	'lang_js_New_Price'			=> 'Precio Nuevo',
+	'lang_js_New_Price_Hint'	=> 'opcional - muestra una insignia de descuento',
+	'lang_js_New_Price_Ph'		=> '14,99 €',
 	
 	// Backend AJAX error messages
 	'lang_err_Title_Req'		=> 'El título es obligatorio',
