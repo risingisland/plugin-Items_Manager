@@ -42,6 +42,67 @@ add_action('pages-sidebar', 'createSideMenu', array(
 
 gsi_init_db();
 
+$GLOBALS['gsi_assets_needed'] = false;
+
+add_action('index-pretemplate', 'gsi_start_asset_buffer');
+function gsi_start_asset_buffer() {
+	ob_start('gsi_inject_assets');
+}
+
+function gsi_styles_markup() {
+	$u = GSI_PLUGIN_URL;
+	return <<<HTML
+<link rel="stylesheet" href="{$u}assets/css/splide.min.css">
+<link rel="stylesheet" href="{$u}assets/css/glightbox.min.css">
+<link rel="stylesheet" href="{$u}assets/css/frontend.css">
+HTML;
+}
+
+function gsi_scripts_markup() {
+	$u = GSI_PLUGIN_URL;
+	return <<<HTML
+<script src="{$u}assets/js/splide.min.js" defer></script>
+<script src="{$u}assets/js/glightbox.min.js" defer></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+	document.querySelectorAll('.gsi-item .splide').forEach(function(el) {
+		new Splide(el, {
+			type:       'loop',
+			perPage:    1,
+			arrows:     el.querySelectorAll('.splide__slide').length > 1,
+			pagination: el.querySelectorAll('.splide__slide').length > 1,
+			autoplay:   false,
+			lazyLoad:   'nearby',
+		}).mount();
+	});
+	GLightbox({ selector: '.gsi-lightbox-link' });
+});
+</script>
+HTML;
+}
+
+// ob_start() callback: receives the full, final page HTML
+function gsi_inject_assets($html) {
+	if (empty($GLOBALS['gsi_assets_needed'])) return $html;
+
+	$styles  = gsi_styles_markup();
+	$scripts = gsi_scripts_markup();
+
+	if (stripos($html, '</head>') !== false) {
+		$html = preg_replace('/<\/head>/i', $styles . '</head>', $html, 1);
+	} else {
+		$html = $styles . $html;
+	}
+
+	if (stripos($html, '</body>') !== false) {
+		$html = preg_replace('/<\/body>/i', $scripts . '</body>', $html, 1);
+	} else {
+		$html .= $scripts;
+	}
+
+	return $html;
+}
+
 // ── Early AJAX intercept ──────────────────────────────────────────────────────
 if (
 	!empty($_REQUEST['gsi_action']) &&
@@ -517,31 +578,7 @@ function gsi_render_item($item, $images, $layout, $group_image_side, $enable_pri
 }
 
 function gsi_enqueue_assets() {
-	static $done = false;
-	if ($done) return;
-	$done = true;
-	?>
-	<link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/splide.min.css">
-	<link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/glightbox.min.css">
-	<link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/frontend.css">
-	<script src="<?= GSI_PLUGIN_URL ?>assets/js/splide.min.js" defer></script>
-	<script src="<?= GSI_PLUGIN_URL ?>assets/js/glightbox.min.js" defer></script>
-	<script>
-	document.addEventListener('DOMContentLoaded', function() {
-		document.querySelectorAll('.gsi-item .splide').forEach(function(el) {
-			new Splide(el, {
-				type:	   'loop',
-				perPage:	1,
-				arrows:	 el.querySelectorAll('.splide__slide').length > 1,
-				pagination: el.querySelectorAll('.splide__slide').length > 1,
-				autoplay:   false,
-				lazyLoad:   'nearby',
-			}).mount();
-		});
-		GLightbox({ selector: '.gsi-lightbox-link' });
-	});
-	</script>
-	<?php
+	$GLOBALS['gsi_assets_needed'] = true;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
