@@ -3,7 +3,7 @@
 /*
 Plugin Name: Items Manager
 Description: Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)
-Version: 1.0
+Version: 1.1
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -26,7 +26,7 @@ define('GSI_THUMB_URL',  $SITEURL . 'data/thumbs/');
 register_plugin(
 	GSI_SLUG,
 	'Items Manager',
-	'1.0',
+	'1.1',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)',
@@ -554,7 +554,16 @@ function gsi_render_item($item, $images, $layout, $group_image_side, $enable_pri
 			<?php endif ?>
 			<h3 class="gsi-item-title"><?= htmlspecialchars($item['title']) ?></h3>
 			<?php if ($item['description'] !== ''): ?>
-			<div class="gsi-item-desc"><?= $item['description'] ?></div>
+			<div class="gsi-item-desc">
+				<?php 
+				// Process shortcodes in description
+				$desc = $item['description'];
+				if (function_exists('exec_filter')) {
+					$desc = exec_filter('content', $desc);
+				}
+				echo $desc; 
+				?>
+			</div>
 			<?php endif ?>
 			<?php if ($link_url !== ''): ?>
 			<a class="gsi-item-link" href="<?= htmlspecialchars($link_url) ?>"<?= $item['link_type'] === 'external' ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= $link_label ?></a>
