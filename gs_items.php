@@ -3,7 +3,7 @@
 /*
 Plugin Name: Items Manager
 Description: Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)
-Version: 1.1
+Version: 1.2
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -26,7 +26,7 @@ define('GSI_THUMB_URL',  $SITEURL . 'data/thumbs/');
 register_plugin(
 	GSI_SLUG,
 	'Items Manager',
-	'1.1',
+	'1.2',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)',
@@ -42,6 +42,7 @@ add_action('pages-sidebar', 'createSideMenu', array(
 gsi_init_db();
 
 $GLOBALS['gsi_assets_needed'] = false;
+$GLOBALS['gsi_custom_css']	= [];
 
 add_action('index-pretemplate', 'gsi_start_asset_buffer');
 function gsi_start_asset_buffer() {
@@ -55,6 +56,13 @@ function gsi_styles_markup() {
 <link rel="stylesheet" href="{$u}assets/css/glightbox.min.css">
 <link rel="stylesheet" href="{$u}assets/css/frontend.css">
 HTML;
+}
+
+// Per-group Custom CSS
+function gsi_custom_css_markup() {
+	if (empty($GLOBALS['gsi_custom_css'])) return '';
+	$css = implode("\n", $GLOBALS['gsi_custom_css']);
+	return "\n\n<style id=\"gsi-custom-css\">\n{$css}\n</style>\n\n";
 }
 
 function gsi_scripts_markup() {
@@ -84,7 +92,7 @@ HTML;
 function gsi_inject_assets($html) {
 	if (empty($GLOBALS['gsi_assets_needed'])) return $html;
 
-	$styles  = gsi_styles_markup();
+	$styles  = gsi_styles_markup() . gsi_custom_css_markup();
 	$scripts = gsi_scripts_markup();
 
 	if (stripos($html, '</head>') !== false) {
@@ -137,6 +145,7 @@ function gsi_init_db() {
 			layout	  TEXT	NOT NULL DEFAULT 'half',
 			image_side  TEXT	NOT NULL DEFAULT 'left',
 			enable_price INTEGER NOT NULL DEFAULT 0,
+			custom_css  TEXT	NOT NULL DEFAULT '',
 			sort_order  INTEGER NOT NULL DEFAULT 0,
 			created	 INTEGER NOT NULL DEFAULT (strftime('%s','now')),
 			updated	 INTEGER NOT NULL DEFAULT (strftime('%s','now'))
@@ -163,6 +172,7 @@ function gsi_init_db() {
 			item_id	 INTEGER NOT NULL REFERENCES gsi_items(id) ON DELETE CASCADE,
 			filename	TEXT	NOT NULL,
 			alt_text	TEXT	NOT NULL DEFAULT '',
+			title		TEXT	NOT NULL DEFAULT '',
 			sort_order  INTEGER NOT NULL DEFAULT 0
 		);
 	");
@@ -186,6 +196,17 @@ function gsi_init_db() {
 	while ($row = $gres->fetchArray(SQLITE3_ASSOC)) { $gcols[] = $row['name']; }
 	if (!in_array('enable_price', $gcols)) {
 		$db->exec("ALTER TABLE gsi_groups ADD COLUMN enable_price INTEGER NOT NULL DEFAULT 0");
+	}
+	if (!in_array('custom_css', $gcols)) {
+		$db->exec("ALTER TABLE gsi_groups ADD COLUMN custom_css TEXT NOT NULL DEFAULT ''");
+	}
+
+	// Migration: add title to gsi_images
+	$imgCols = [];
+	$imgRes  = $db->query("PRAGMA table_info(gsi_images)");
+	while ($row = $imgRes->fetchArray(SQLITE3_ASSOC)) { $imgCols[] = $row['name']; }
+	if (!in_array('title', $imgCols)) {
+		$db->exec("ALTER TABLE gsi_images ADD COLUMN title TEXT NOT NULL DEFAULT ''");
 	}
 }
 
@@ -495,7 +516,10 @@ function gsi_render_group($group) {
 	$image_side = $group['image_side'] ?: 'left';
 	$alternate  = ($image_side === 'alternate');
 	$enable_price = !empty($group['enable_price']);
-	echo '<div class="gsi-group gsi-layout-' . htmlspecialchars($layout) . '" data-group="' . (int)$group['id'] . '">';
+	if (!empty($group['custom_css'])) {
+		$GLOBALS['gsi_custom_css'][$group['id']] = $group['custom_css'];
+	}
+	echo '<div id="' . htmlspecialchars($group['slug']) . '" class="gsi-group gsi-layout-' . htmlspecialchars($layout) . '" data-group="' . (int)$group['id'] . '">';
 	$i = 0;
 	foreach ($items as $item) {
 		$default_side = $alternate ? ($i % 2 === 0 ? 'left' : 'right') : $image_side;
@@ -532,9 +556,10 @@ function gsi_render_item($item, $images, $layout, $group_image_side, $enable_pri
 							$img_url   = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['filename'])));
 							$thumb_url = gsi_thumb_url($img['filename']);
 							$alt       = $img['alt_text'] !== '' ? $img['alt_text'] : $item['title'];
+							$img_title = !empty($img['title']) ? $img['title'] : $item['title'];
 						?>
 						<li class="splide__slide">
-							<a href="<?= $img_url ?>" data-glightbox="description: <?= htmlspecialchars($item['title']) ?>" class="gsi-lightbox-link">
+							<a href="<?= $img_url ?>" data-glightbox="description: <?= htmlspecialchars($img_title) ?>" class="gsi-lightbox-link">
 								<img src="<?= $thumb_url ?>" alt="<?= htmlspecialchars($alt) ?>" loading="lazy">
 							</a>
 						</li>
@@ -618,28 +643,32 @@ function gsi_handle_ajax($action) {
 			$layout	  = in_array($_POST['layout'] ?? '', ['full','half','third']) ? $_POST['layout'] : 'half';
 			$image_side  = in_array($_POST['image_side'] ?? '', ['left','right','alternate']) ? $_POST['image_side'] : 'left';
 			$enable_price = empty($_POST['enable_price']) ? 0 : 1;
+			$custom_css = trim($_POST['custom_css'] ?? '');
+			$custom_css = preg_replace('/<\/style\s*>/i', '', $custom_css);
 			if (!$name) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Name_Req')]); exit; }
 			$db   = gsi_db();
 			$slug = gsi_unique_slug($name, $id);
 			if ($id) {
-				$stmt = $db->prepare("UPDATE gsi_groups SET name=:n,slug=:s,description=:d,layout=:l,image_side=:is,enable_price=:ep,updated=strftime('%s','now') WHERE id=:id");
+				$stmt = $db->prepare("UPDATE gsi_groups SET name=:n,slug=:s,description=:d,layout=:l,image_side=:is,enable_price=:ep,custom_css=:cc,updated=strftime('%s','now') WHERE id=:id");
 				$stmt->bindValue(':n',  $name,		SQLITE3_TEXT);
 				$stmt->bindValue(':s',  $slug,		SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
 				$stmt->bindValue(':l',  $layout,	  SQLITE3_TEXT);
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
 				$stmt->bindValue(':ep', $enable_price, SQLITE3_INTEGER);
+				$stmt->bindValue(':cc', $custom_css,  SQLITE3_TEXT);
 				$stmt->bindValue(':id', $id,		  SQLITE3_INTEGER);
 				$stmt->execute();
 			} else {
 				$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_groups") + 1;
-				$stmt = $db->prepare("INSERT INTO gsi_groups (name,slug,description,layout,image_side,enable_price,sort_order) VALUES (:n,:s,:d,:l,:is,:ep,:so)");
+				$stmt = $db->prepare("INSERT INTO gsi_groups (name,slug,description,layout,image_side,enable_price,custom_css,sort_order) VALUES (:n,:s,:d,:l,:is,:ep,:cc,:so)");
 				$stmt->bindValue(':n',  $name,		SQLITE3_TEXT);
 				$stmt->bindValue(':s',  $slug,		SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
 				$stmt->bindValue(':l',  $layout,	  SQLITE3_TEXT);
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
 				$stmt->bindValue(':ep', $enable_price, SQLITE3_INTEGER);
+				$stmt->bindValue(':cc', $custom_css,  SQLITE3_TEXT);
 				$stmt->bindValue(':so', $max,		 SQLITE3_INTEGER);
 				$stmt->execute();
 				$id = $db->lastInsertRowID();
@@ -853,12 +882,31 @@ function gsi_handle_ajax($action) {
 			exit;
 		}
 
+		case 'update_image_title': {
+			$id = (int)($_POST['id'] ?? 0);
+			$title = trim(strip_tags($_POST['title'] ?? ''));
+			if (!$id) {
+				echo json_encode(['ok'=>false, 'msg'=>i18n_r('gs_items/lang_err_Missing_Data')]);
+				exit;
+			}
+			$db = gsi_db();
+			$stmt = $db->prepare("UPDATE gsi_images SET title=:title WHERE id=:id");
+			$stmt->bindValue(':title', $title, SQLITE3_TEXT);
+			$stmt->bindValue(':id', $id, SQLITE3_INTEGER);
+			$stmt->execute();
+			echo json_encode(['ok'=>true]);
+			exit;
+		}
+
 		case 'get_item': {
 			$id   = (int)($_GET['gsi_id'] ?? 0);
 			$item = gsi_get_item($id);
 			if (!$item) { echo json_encode(['ok'=>false]); exit; }
 			$images = gsi_get_images($id);
-			foreach ($images as &$img) { $img['url'] = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['filename']))); }
+			foreach ($images as &$img) { 
+				$img['url'] = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['filename'])));
+				$img['title'] = $img['title'] ?? '';
+			}
 			unset($img);
 			$item['images'] = $images;
 			echo json_encode(['ok'=>true,'item'=>$item]);

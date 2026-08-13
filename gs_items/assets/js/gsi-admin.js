@@ -92,10 +92,12 @@ function gsiSaveGroup() {
 	var image_side = sideEl   ? sideEl.value   : 'left';
 	var enablePriceEl = document.getElementById('gsi-group-enable-price');
 	var enable_price = enablePriceEl && enablePriceEl.checked ? 1 : 0;
+	var customCssEl = document.getElementById('gsi-group-custom-css');
+	var custom_css  = customCssEl ? customCssEl.value : '';
 	if (!name) { gsiToast(LANG.lang_js_Group_Name_Req, 'err'); return; }
 	var btn = document.getElementById('gsi-save-group-btn');
 	btn.disabled = true; btn.textContent = LANG.lang_js_Saving;
-	fetch(GSI_AJAX + 'save_group', {method:'POST', body: new URLSearchParams({id: GSI_GROUP_ID||0, name: name, description: desc, layout: layout, image_side: image_side, enable_price: enable_price})})
+	fetch(GSI_AJAX + 'save_group', {method:'POST', body: new URLSearchParams({id: GSI_GROUP_ID||0, name: name, description: desc, layout: layout, image_side: image_side, enable_price: enable_price, custom_css: custom_css})})
 	.then(function(r){ return r.json(); }).then(function(d) {
 		btn.disabled = false;
 		btn.textContent = LANG.lang_js_Save_Changes;
@@ -192,7 +194,11 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 	});
 
 	var imageCards = (v.images||[]).map(function(img) {
-		return '<div class="gsi-img-card" data-img-id="'+img.id+'"><img src="'+gsiEsc(img.url)+'" alt=""><button class="gsi-img-del" onclick="gsiDeleteImage('+img.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button></div>';
+		return '<div class="gsi-img-card" data-img-id="'+img.id+'">' +
+			'<img src="'+gsiEsc(img.url)+'" alt="">' +
+			'<input type="text" class="gsi-img-title-input" value="'+gsiEsc(img.title||'')+'" placeholder="'+LANG.lang_js_Image_Title+'" data-img-id="'+img.id+'" onchange="gsiUpdateImageTitle('+img.id+', this.value)">' +
+			'<button class="gsi-img-del" onclick="gsiDeleteImage('+img.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button>' +
+			'</div>';
 	}).join('');
 
 	var imgSideHtml = '';
@@ -211,8 +217,15 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 		+'<div class="gsi-field gsi-field-check" style="padding-top:1.6rem"><label class="gsi-check-label"><input type="checkbox" id="gsi-item-special" '+isSpecial+'> '+LANG.lang_js_Mark_Special+'</label>'
 		+'<p class="gsi-field-hint" style="margin:.3rem 0 0 1.5rem">'+LANG.lang_js_Special_Hint+'</p></div>'
 		+'</div>'
-		+'<div class="gsi-field"><label>'+LANG.lang_js_Description+'</label>'
-		+'<div id="gsi-item-desc" data-tiny-editor data-formatblock="no" data-fontname="no" class="gsi-tiny-editor">'+( v.description||'')+'</div>'
+		+'<div class="gsi-field">'
+		+'<div class="gsi-source-toggle-wrap">'
+		+'<label style="margin:0">'+LANG.lang_js_Description+'</label>'
+		+'<button type="button" class="gsi-source-toggle" onclick="gsiToggleSource(this)" title="Toggle HTML source editing">'
+		+'&lt;/&gt;'
+		+'</button>'
+		+'</div>'
+		+'<div id="gsi-item-desc" class="gsi-tiny-editor" data-tiny-editor data-formatblock="no" data-fontname="no">'+( v.description||'')+'</div>'
+		+'<textarea id="gsi-item-desc-source" class="gsi-editor-source" style="display:none;width:100%;min-height:150px;font-family:monospace;font-size:0.85rem;padding:0.75rem;border:1px solid #d1d5db;border-radius:4px;background:#fafafa;color:#1f2937;resize:vertical;box-sizing:border-box;">'+( v.description||'')+'</textarea>'
 		+'</div>'
 		+priceHtml
 		+'<div class="gsi-field"><label>Link</label>'
@@ -244,12 +257,35 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 }
 
 function gsiInitItemForm(item) {
+	// Initialize Tiny-Editor
 	if (window.__tinyEditor) {
 		var descEl = document.getElementById('gsi-item-desc');
-		if (descEl) window.__tinyEditor.transformToEditor(descEl);
+		if (descEl) {
+			// Transform to editor
+			window.__tinyEditor.transformToEditor(descEl);
+			
+			// Store reference to the editor instance
+			if (window.__tinyEditor._instances) {
+				var instance = window.__tinyEditor._instances.find(function(inst) {
+					return inst.element === descEl;
+				});
+				if (instance) {
+					descEl._tinyEditorInstance = instance;
+				}
+			}
+			
+			// Also store a reference on the button's parent field
+			var field = descEl.closest('.gsi-field');
+			if (field) {
+				field._editorElement = descEl;
+				field._sourceElement = document.getElementById('gsi-item-desc-source');
+			}
+		}
 	}
+	
 	var grid = document.getElementById('gsi-images-grid');
 	if (grid) gsiInitImageSort(grid);
+	
 	document.querySelectorAll('.gsi-item-form .gsi-radio-opt input[name="gsi_item_side"]').forEach(function(r) {
 		r.addEventListener('change', function() {
 			document.querySelectorAll('.gsi-item-form .gsi-radio-opt').forEach(function(el){ el.classList.remove('active'); });
@@ -293,13 +329,160 @@ function gsiDeleteImage(id, btn) {
 	});
 }
 
+// ── Update image title ─────────────────────────────────────────────────────────
+function gsiUpdateImageTitle(id, title) {
+	fetch(GSI_AJAX + 'update_image_title', {
+		method: 'POST',
+		headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+		body: 'id=' + id + '&title=' + encodeURIComponent(title)
+	})
+	.then(function(r){ return r.json(); })
+	.then(function(d) {
+		if (d.ok) {
+			// Success - no need to notify user
+		} else {
+			gsiToast(LANG.lang_js_Update_Failed || 'Failed to update title', 'err');
+		}
+	});
+}
+
+// ── Source toggle for Tiny-Editor ─────────────────────────────────────────────
+function gsiToggleSource(btn) {
+	// Make sure we have a valid button
+	if (!btn) return;
+	
+	// Get the parent field
+	var field = btn.closest('.gsi-field');
+	if (!field) {
+		console.warn('Could not find parent .gsi-field');
+		return;
+	}
+	
+	// Get editor and source elements
+	var editor = field.querySelector('.gsi-tiny-editor');
+	var source = field.querySelector('.gsi-editor-source');
+	
+	// If we can't find them, try to get them by ID
+	if (!editor) {
+		editor = document.getElementById('gsi-item-desc');
+	}
+	if (!source) {
+		source = document.getElementById('gsi-item-desc-source');
+	}
+	
+	if (!editor) {
+		console.warn('Could not find .gsi-tiny-editor element');
+		return;
+	}
+	
+	if (!source) {
+		console.warn('Could not find .gsi-editor-source element');
+		return;
+	}
+	
+	// Find the Tiny-Editor instance
+	if (!editor._tinyEditorInstance && window.__tinyEditor && window.__tinyEditor._instances) {
+		var instance = window.__tinyEditor._instances.find(function(inst) {
+			return inst.element === editor;
+		});
+		if (instance) {
+			editor._tinyEditorInstance = instance;
+		}
+	}
+	
+	if (btn.classList.contains('active')) {
+		// ── Switch to WYSIWYG ──────────────────────────────────────────────────
+		btn.classList.remove('active');
+		btn.innerHTML = '&lt;/&gt;';
+		var html = source.value || '';
+		
+		if (editor._tinyEditorInstance) {
+			try {
+				editor._tinyEditorInstance.setContent(html);
+			} catch(e) {
+				editor.innerHTML = html;
+			}
+		} else {
+			editor.innerHTML = html;
+		}
+		
+		// Show editor, hide source
+		editor.style.display = '';
+		source.style.display = 'none';
+		
+	} else {
+		// ── Switch to Source ──────────────────────────────────────────────────
+		btn.classList.add('active');
+		btn.innerHTML = '&lt;/&gt;';
+		var html = '';
+		
+		if (editor._tinyEditorInstance) {
+			try {
+				html = editor._tinyEditorInstance.getContent();
+			} catch(e) {
+				html = editor.innerHTML;
+			}
+		} else {
+			html = editor.innerHTML;
+		}
+		
+		// Set the source textarea content
+		source.value = html || '';
+		
+		// Hide editor, show source with block display
+		editor.style.display = 'none';
+		source.style.display = 'block';
+		source.style.width = '100%';
+		source.style.minHeight = '150px';
+		source.style.fontFamily = 'monospace';
+		source.style.fontSize = '0.85rem';
+		source.style.padding = '0.75rem';
+		source.style.border = '1px solid #d1d5db';
+		source.style.borderRadius = '4px';
+		source.style.background = '#fafafa';
+		source.style.color = '#1f2937';
+		source.style.resize = 'vertical';
+		source.style.boxSizing = 'border-box';
+		
+		source.focus();
+		
+		// Auto-resize the textarea to fit content
+		gsiAutoResizeSource(source);
+	}
+}
+
+// Helper: Auto-resize source textarea
+function gsiAutoResizeSource(el) {
+	if (!el) return;
+	el.style.height = 'auto';
+	el.style.height = Math.min(el.scrollHeight, 400) + 'px';
+}
+
+// Add auto-resize when typing in source mode
+document.addEventListener('input', function(e) {
+	if (e.target && e.target.classList && e.target.classList.contains('gsi-editor-source')) {
+		gsiAutoResizeSource(e.target);
+	}
+});
+
 function gsiSaveItem() {
 	var form	  = document.querySelector('.gsi-item-form');
 	var itemId	= parseInt(form.dataset.itemId)  || 0;
 	var groupId   = parseInt(form.dataset.groupId) || 0;
 	var title	 = document.getElementById('gsi-item-title').value.trim();
 	var descEl	= document.getElementById('gsi-item-desc');
-	var desc	  = descEl ? descEl.innerHTML.trim() : '';
+	var sourceEl  = document.getElementById('gsi-item-desc-source');
+	var desc;
+	
+	// Check if we're in source mode
+	if (sourceEl && sourceEl.style.display !== 'none') {
+		desc = sourceEl.value.trim();
+	} else if (descEl) {
+		desc = descEl.innerHTML.trim();
+	} else {
+		desc = '';
+	}
+	
 	var linkType  = document.getElementById('gsi-link-type-val').value || 'none';
 	var linkPageEl = document.getElementById('gsi-link-page');
 	var linkUrlEl  = document.getElementById('gsi-link-url');
@@ -480,7 +663,13 @@ function gsiFbSelect(filename, url) {
 	.then(function(r){ return r.json(); }).then(function(d) {
 		if (d.ok) {
 			var grid = document.getElementById('gsi-images-grid');
-			grid.insertAdjacentHTML('beforeend','<div class="gsi-img-card" data-img-id="'+d.id+'"><img src="'+gsiEsc(d.url)+'" alt=""><button class="gsi-img-del" onclick="gsiDeleteImage('+d.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button></div>');
+			grid.insertAdjacentHTML('beforeend',
+				'<div class="gsi-img-card" data-img-id="'+d.id+'">' +
+				'<img src="'+gsiEsc(d.url)+'" alt="">' +
+				'<input type="text" class="gsi-img-title-input" value="" placeholder="'+LANG.lang_js_Image_Title+'" data-img-id="'+d.id+'" onchange="gsiUpdateImageTitle('+d.id+', this.value)">' +
+				'<button class="gsi-img-del" onclick="gsiDeleteImage('+d.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button>' +
+				'</div>'
+			);
 			gsiInitImageSort(grid);
 			gsiToast(LANG.lang_js_Image_Added,'ok');
 			gsiFbClose();
@@ -505,7 +694,13 @@ function gsiFbUpload(files) {
 				_fbImages = [];
 				var grid = document.getElementById('gsi-images-grid');
 				if (grid) {
-					grid.insertAdjacentHTML('beforeend','<div class="gsi-img-card" data-img-id="'+d.id+'"><img src="'+gsiEsc(d.url)+'" alt=""><button class="gsi-img-del" onclick="gsiDeleteImage('+d.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button></div>');
+					grid.insertAdjacentHTML('beforeend',
+						'<div class="gsi-img-card" data-img-id="'+d.id+'">' +
+						'<img src="'+gsiEsc(d.url)+'" alt="">' +
+						'<input type="text" class="gsi-img-title-input" value="" placeholder="'+LANG.lang_js_Image_Title+'" data-img-id="'+d.id+'" onchange="gsiUpdateImageTitle('+d.id+', this.value)">' +
+						'<button class="gsi-img-del" onclick="gsiDeleteImage('+d.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button>' +
+						'</div>'
+					);
 					gsiInitImageSort(grid);
 				}
 				gsiToast(file.name,'ok');

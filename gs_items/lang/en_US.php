@@ -34,6 +34,9 @@ $i18n = [
 	'lang_Image_Alternate'		=> 'Alternate',
 	'lang_Enable_Price_Fields'		=> 'Enable Price Fields',
 	'lang_Enable_Price_Fields_Hint'	=> 'adds Price & New Price fields to items in this group, shown below the link',
+	'lang_Custom_CSS'			=> 'Custom CSS',
+	'lang_Custom_CSS_Hint'		=> 'optional, applies only to this group',
+	'lang_Custom_CSS_Scope'		=> 'On the front end this group is wrapped in an element with id',
 	'lang_Save_Changes'			=> 'Save Changes',
 	'lang_Create_Group_Btn'		=> 'Create Group',
 	'lang_Cancel'				=> 'Cancel',
@@ -89,6 +92,8 @@ $i18n = [
 	'lang_Images'				=> 'Images',
 	'lang_Images_Hint'			=> 'drag to reorder',
 	'lang_Add_Images'			=> 'Add Images',
+	'lang_js_Update_Failed'		=> 'Failed to update image title',
+	'lang_js_Image_Title'		=> 'Image title...',
 	'lang_Save_Item'			=> 'Save Item',
 	
 	// Admin — file browser

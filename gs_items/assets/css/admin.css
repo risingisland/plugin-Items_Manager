@@ -429,14 +429,16 @@
 .gsi-images-grid { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .65rem; min-height: 4px; }
 .gsi-img-card {
 	position: relative;
-	width: 84px; height: 84px;
+	width:100px;
 	border-radius: 7px; overflow: hidden;
 	border: 1px solid #e5e7eb; background: #f4f6f9;
 	cursor: grab;
 	transition: box-shadow .15s;
+	display: flex;
+	flex-direction: column;
 }
 .gsi-img-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.12); }
-.gsi-img-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gsi-img-card img{ width:100%; height: 85px; object-fit: cover; display: block;}
 .gsi-img-del {
 	position: absolute; top: 3px; right: 3px;
 	background: rgba(0,0,0,.55); color: #fff;
@@ -445,8 +447,13 @@
 	cursor: pointer; font-size: .7rem; line-height: 1;
 	display: flex; align-items: center; justify-content: center; padding: 0;
 	transition: background .15s;
+	font-size: 12px;
+	z-index: 2;
 }
 .gsi-img-del:hover { background: rgba(185,28,28,.85); }
+.gsi-img-title-input { width: 100%; padding: 4px 6px !important; border: none; border-top: 1px solid #e5e7eb !important; font-size: 11px !important; background: #fff; color:#1f2937 !important; box-sizing: border-box; outline: 0; font-family: inherit;}
+.gsi-img-title-input:focus { outline: #2764e7 solid 2px; outline-offset: -2px;}
+
 .gsi-upload-btn-label {
 	display: inline-flex;
 	align-items: center;
@@ -722,3 +729,62 @@
 }
 .gsi-accordion.open .gsi-accordion-body { display: block; }
 .gsi-accordion-body .gsi-card-footer { margin-top: 1rem; }
+
+/* ── Source toggle button ─────────────────────────────────────────────────── */
+.gsi-source-toggle-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.gsi-source-toggle {
+    background: none;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    padding: 5px 3px;
+    font-size: 0.7rem;
+    cursor: pointer;
+    color: #6b7280;
+    transition: all 0.2s;
+    font-family: monospace;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+}
+
+.gsi-source-toggle:hover {
+    background: #f3f4f6;
+    border-color: #9ca3af;
+}
+
+.gsi-source-toggle.active {
+    background: #2764e7;
+    color: white;
+    border-color: #2764e7;
+}
+
+.gsi-source-toggle.active:hover {
+    background: #1d4ed8;
+}
+
+.gsi-editor-source {
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    width: 100%;
+    min-height: 120px;
+    padding: 0.75rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fafafa;
+    color: #1f2937;
+    display: none;
+    resize: vertical;
+    line-height: 1.6;
+    tab-size: 2;
+}
+
+.gsi-editor-source:focus {
+    outline: none;
+    border-color: #2764e7;
+    box-shadow: 0 0 0 3px rgba(39, 100, 231, 0.1);
+}

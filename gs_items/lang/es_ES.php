@@ -34,6 +34,9 @@ $i18n = [
 	'lang_Image_Alternate'		=> 'Alternar',
 	'lang_Enable_Price_Fields'		=> 'Habilitar Campos de Precio',
 	'lang_Enable_Price_Fields_Hint'	=> 'añade los campos Precio y Precio Nuevo a los elementos de este grupo, mostrados debajo del enlace',
+	'lang_Custom_CSS'			=> 'CSS personalizado',
+	'lang_Custom_CSS_Hint'		=> 'opcional, se aplica solo a este grupo.',
+	'lang_Custom_CSS_Scope'		=> 'En el front-end, este grupo está envuelto en un elemento con id.',
 	'lang_Save_Changes'			=> 'Guardar Cambios',
 	'lang_Create_Group_Btn'		=> 'Crear Grupo',
 	'lang_Cancel'				=> 'Cancelar',
@@ -89,6 +92,8 @@ $i18n = [
 	'lang_Images'				=> 'Imágenes',
 	'lang_Images_Hint'			=> 'arrastra para reordenar',
 	'lang_Add_Images'			=> 'Añadir Imágenes',
+	'lang_js_Update_Failed'		=> 'No se pudo actualizar el título de la imagen.',
+	'lang_js_Image_Title'		=> 'Título de la imagen...',
 	'lang_Save_Item'			=> 'Guardar Elemento',
 	
 	// Admin — file browser
