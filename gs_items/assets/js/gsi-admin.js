@@ -220,7 +220,7 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 		+'<div class="gsi-field">'
 		+'<div class="gsi-source-toggle-wrap">'
 		+'<label style="margin:0">'+LANG.lang_js_Description+'</label>'
-		+'<button type="button" class="gsi-source-toggle" onclick="gsiToggleSource(this)" title="Toggle HTML source editing">'
+		+'<button type="button" class="gsi-source-toggle" onclick="gsiToggleSource(this, \'gsi-item-desc\', \'gsi-item-desc-source\')" title="Toggle HTML source editing">'
 		+'&lt;/&gt;'
 		+'</button>'
 		+'</div>'
@@ -233,6 +233,7 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 		+'<button type="button" class="gsi-link-tab '+(linkType==='none'?'active':'')+'" data-type="none" onclick="gsiLinkTab(\'none\')">'+LANG.lang_js_No_Link+'</button>'
 		+'<button type="button" class="gsi-link-tab '+(linkType==='internal'?'active':'')+'" data-type="internal" onclick="gsiLinkTab(\'internal\')">'+LANG.lang_js_Internal_Page+'</button>'
 		+'<button type="button" class="gsi-link-tab '+(linkType==='external'?'active':'')+'" data-type="external" onclick="gsiLinkTab(\'external\')">'+LANG.lang_js_External_URL+'</button>'
+		+'<button type="button" class="gsi-link-tab '+(linkType==='modal'?'active':'')+'" data-type="modal" onclick="gsiLinkTab(\'modal\')">'+LANG.lang_js_Modal+'</button>'
 		+'</div>'
 		+'<input type="hidden" id="gsi-link-type-val" value="'+linkType+'">'
 		+'<div id="gsi-link-internal" style="display:'+(linkType==='internal'?'':'none')+'" class="gsi-link-panel"><select id="gsi-link-page">'+pageOptions+'</select></div>'
@@ -240,6 +241,16 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 		+'<div id="gsi-link-label-wrap" style="display:'+(linkType!=='none'?'':'none')+'" class="gsi-link-panel">'
 		+'<label style="display:block;font-size:.8rem;font-weight:600;color:#6b7280;margin:.75rem 0 .3rem">'+LANG.lang_js_Link_Label+'</label>'
 		+'<input type="text" id="gsi-link-label" value="'+gsiEsc(linkLabel)+'" placeholder="'+LANG.lang_js_Link_Placeholder+'"></div>'
+		+'<div id="gsi-link-modal" style="display:'+(linkType==='modal'?'':'none')+'" class="gsi-link-panel">'
+		+'<div class="gsi-source-toggle-wrap">'
+		+'<label style="margin:0">'+LANG.lang_js_Modal_Description+' <span class="gsi-field-hint">'+LANG.lang_js_Modal_Description_Hint+'</span></label>'
+		+'<button type="button" class="gsi-source-toggle" onclick="gsiToggleSource(this, \'gsi-item-modal-desc\', \'gsi-item-modal-desc-source\')" title="Toggle HTML source editing">'
+		+'&lt;/&gt;'
+		+'</button>'
+		+'</div>'
+		+'<div id="gsi-item-modal-desc" class="gsi-tiny-editor" data-tiny-editor data-formatblock="no" data-fontname="no">'+( v.modal_description||'')+'</div>'
+		+'<textarea id="gsi-item-modal-desc-source" class="gsi-editor-source" style="display:none;width:100%;min-height:150px;font-family:monospace;font-size:0.85rem;padding:0.75rem;border:1px solid #d1d5db;border-radius:4px;background:#fafafa;color:#1f2937;resize:vertical;box-sizing:border-box;">'+( v.modal_description||'')+'</textarea>'
+		+'</div>'
 		+'</div>'
 		+imgSideHtml
 		+'<div class="gsi-field"><label>'+LANG.lang_js_Images+' <span class="gsi-field-hint">'+LANG.lang_js_Images_Hint+'</span></label>'
@@ -261,24 +272,23 @@ function gsiInitItemForm(item) {
 	if (window.__tinyEditor) {
 		var descEl = document.getElementById('gsi-item-desc');
 		if (descEl) {
-			// Transform to editor
 			window.__tinyEditor.transformToEditor(descEl);
-			
-			// Store reference to the editor instance
 			if (window.__tinyEditor._instances) {
 				var instance = window.__tinyEditor._instances.find(function(inst) {
 					return inst.element === descEl;
 				});
-				if (instance) {
-					descEl._tinyEditorInstance = instance;
-				}
+				if (instance) descEl._tinyEditorInstance = instance;
 			}
-			
-			// Also store a reference on the button's parent field
-			var field = descEl.closest('.gsi-field');
-			if (field) {
-				field._editorElement = descEl;
-				field._sourceElement = document.getElementById('gsi-item-desc-source');
+		}
+
+		var modalDescEl = document.getElementById('gsi-item-modal-desc');
+		if (modalDescEl) {
+			window.__tinyEditor.transformToEditor(modalDescEl);
+			if (window.__tinyEditor._instances) {
+				var modalInstance = window.__tinyEditor._instances.find(function(inst) {
+					return inst.element === modalDescEl;
+				});
+				if (modalInstance) modalDescEl._tinyEditorInstance = modalInstance;
 			}
 		}
 	}
@@ -311,6 +321,7 @@ function gsiLinkTab(type) {
 	document.getElementById('gsi-link-type-val').value		   = type;
 	document.getElementById('gsi-link-internal').style.display   = type==='internal' ? '' : 'none';
 	document.getElementById('gsi-link-external').style.display   = type==='external' ? '' : 'none';
+	document.getElementById('gsi-link-modal').style.display	   = type==='modal'	? '' : 'none';
 	document.getElementById('gsi-link-label-wrap').style.display = type!=='none' ? '' : 'none';
 }
 
@@ -347,36 +358,18 @@ function gsiUpdateImageTitle(id, title) {
 }
 
 // ── Source toggle for Tiny-Editor ─────────────────────────────────────────────
-function gsiToggleSource(btn) {
-	// Make sure we have a valid button
+function gsiToggleSource(btn, editorId, sourceId) {
 	if (!btn) return;
-	
-	// Get the parent field
-	var field = btn.closest('.gsi-field');
-	if (!field) {
-		console.warn('Could not find parent .gsi-field');
+
+	var editor = document.getElementById(editorId);
+	var source = document.getElementById(sourceId);
+
+	if (!editor) {
+		console.warn('gsiToggleSource: could not find editor #' + editorId);
 		return;
 	}
-	
-	// Get editor and source elements
-	var editor = field.querySelector('.gsi-tiny-editor');
-	var source = field.querySelector('.gsi-editor-source');
-	
-	// If we can't find them, try to get them by ID
-	if (!editor) {
-		editor = document.getElementById('gsi-item-desc');
-	}
 	if (!source) {
-		source = document.getElementById('gsi-item-desc-source');
-	}
-	
-	if (!editor) {
-		console.warn('Could not find .gsi-tiny-editor element');
-		return;
-	}
-	
-	if (!source) {
-		console.warn('Could not find .gsi-editor-source element');
+		console.warn('gsiToggleSource: could not find source textarea #' + sourceId);
 		return;
 	}
 	
@@ -482,6 +475,17 @@ function gsiSaveItem() {
 	} else {
 		desc = '';
 	}
+
+	var modalDescEl   = document.getElementById('gsi-item-modal-desc');
+	var modalSourceEl = document.getElementById('gsi-item-modal-desc-source');
+	var modalDesc;
+	if (modalSourceEl && modalSourceEl.style.display !== 'none') {
+		modalDesc = modalSourceEl.value.trim();
+	} else if (modalDescEl) {
+		modalDesc = modalDescEl.innerHTML.trim();
+	} else {
+		modalDesc = '';
+	}
 	
 	var linkType  = document.getElementById('gsi-link-type-val').value || 'none';
 	var linkPageEl = document.getElementById('gsi-link-page');
@@ -500,7 +504,7 @@ function gsiSaveItem() {
 	var params = {
 		id:itemId, group_id:groupId, title:title, description:desc,
 		link_type:linkType, link_page:linkPage, link_url:linkUrl,
-		link_label:linkLabel, is_special:isSpecial, image_side:imageSide
+		link_label:linkLabel, modal_description:modalDesc, is_special:isSpecial, image_side:imageSide
 	};
 	// Price fields only exist in the DOM when the group has price fields enabled -
 	// omit them entirely otherwise so the backend leaves any stored values untouched.

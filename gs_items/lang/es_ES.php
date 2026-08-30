@@ -53,9 +53,11 @@ $i18n = [
 	
 	'lang_Pill_Page'			=> 'Página',
 	'lang_Pill_URL'				=> 'URL',
+	'lang_Pill_Modal'			=> 'Modal',
 	'lang_Img_Side'				=> 'Img',
 	'lang_Edit'					=> 'Editar',
 	'lang_Confirm'				=> 'Confirmar',
+	'lang_Close'				=> 'Cerrar',
 	'lang_js_Item_Title_Ph'		=> 'Título del elemento',
 	'lang_js_Uploading'			=> 'Subiendo',
 	'lang_js_Remove'			=> 'Quitar',
@@ -161,6 +163,9 @@ $i18n = [
 	'lang_js_New_Price'			=> 'Precio Nuevo',
 	'lang_js_New_Price_Hint'	=> 'opcional - muestra una insignia de descuento',
 	'lang_js_New_Price_Ph'		=> '14,99 €',
+	'lang_js_Modal'				=> 'Modal',
+	'lang_js_Modal_Description'	=> 'Descripción del Modal',
+	'lang_js_Modal_Description_Hint' => 'se muestra en una ventana emergente, debajo del título del elemento, al hacer clic en el enlace',
 	
 	// Backend AJAX error messages
 	'lang_err_Title_Req'		=> 'El título es obligatorio',

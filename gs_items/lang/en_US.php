@@ -53,9 +53,11 @@ $i18n = [
 	
 	'lang_Pill_Page'			=> 'Page',
 	'lang_Pill_URL'				=> 'URL',
+	'lang_Pill_Modal'			=> 'Modal',
 	'lang_Img_Side'				=> 'Img',
 	'lang_Edit'					=> 'Edit',
 	'lang_Confirm'				=> 'Confirm',
+	'lang_Close'				=> 'Close',
 	'lang_js_Item_Title_Ph'		=> 'Item title',
 	'lang_js_Uploading'			=> 'Uploading',
 	'lang_js_Remove'			=> 'Remove',
@@ -161,6 +163,9 @@ $i18n = [
 	'lang_js_New_Price'			=> 'New Price',
 	'lang_js_New_Price_Hint'	=> 'optional - shows a discount badge',
 	'lang_js_New_Price_Ph'		=> '$14.99',
+	'lang_js_Modal'				=> 'Modal',
+	'lang_js_Modal_Description'	=> 'Modal Description',
+	'lang_js_Modal_Description_Hint' => 'shown in a popup, below the item title, when the link is clicked',
 	
 	// Backend AJAX error messages
 	'lang_err_Title_Req'		=> 'Title is required',

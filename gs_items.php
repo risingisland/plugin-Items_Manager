@@ -3,7 +3,7 @@
 /*
 Plugin Name: Items Manager
 Description: Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)
-Version: 1.2
+Version: 1.3
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -26,7 +26,7 @@ define('GSI_THUMB_URL',  $SITEURL . 'data/thumbs/');
 register_plugin(
 	GSI_SLUG,
 	'Items Manager',
-	'1.2',
+	'1.3',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)',
@@ -43,6 +43,7 @@ gsi_init_db();
 
 $GLOBALS['gsi_assets_needed'] = false;
 $GLOBALS['gsi_custom_css']	= [];
+$GLOBALS['gsi_modal_needed']  = false;
 
 add_action('index-pretemplate', 'gsi_start_asset_buffer');
 function gsi_start_asset_buffer() {
@@ -65,6 +66,22 @@ function gsi_custom_css_markup() {
 	return "\n\n<style id=\"gsi-custom-css\">\n{$css}\n</style>\n\n";
 }
 
+// Shared modal dialog chrome
+function gsi_modal_overlay_markup() {
+	if (empty($GLOBALS['gsi_modal_needed'])) return '';
+	$close = i18n_r('gs_items/lang_Close');
+	return <<<HTML
+
+<div class="gsi-modal-overlay" id="gsi-modal-overlay" style="display:none">
+	<div class="gsi-modal-box" role="dialog" aria-modal="true">
+		<button type="button" class="gsi-modal-close" id="gsi-modal-close" aria-label="{$close}">&times;</button>
+		<div class="gsi-modal-body-content" id="gsi-modal-body-content"></div>
+	</div>
+</div>
+
+HTML;
+}
+
 function gsi_scripts_markup() {
 	$u = GSI_PLUGIN_URL;
 	return <<<HTML
@@ -83,6 +100,41 @@ document.addEventListener('DOMContentLoaded', function() {
 		}).mount();
 	});
 	GLightbox({ selector: '.gsi-lightbox-link' });
+
+	// ── Item "modal" link type: open item info + gallery in a dialog ──────────
+	var overlay = document.getElementById('gsi-modal-overlay');
+	if (overlay) {
+		var body    = document.getElementById('gsi-modal-body-content');
+		var closeEl = document.getElementById('gsi-modal-close');
+		var modalGlightbox = null;
+
+		function gsiOpenModal(itemId) {
+			var tpl = document.querySelector('.gsi-modal-template[data-modal-item="' + itemId + '"]');
+			if (!tpl) return;
+			body.innerHTML = '';
+			body.appendChild(tpl.content.cloneNode(true));
+			overlay.style.display = 'flex';
+			document.body.classList.add('gsi-modal-open');
+			if (modalGlightbox) { try { modalGlightbox.destroy(); } catch(e) {} }
+			if (window.GLightbox && body.querySelector('.gsi-lightbox-link')) {
+				modalGlightbox = GLightbox({ selector: '#gsi-modal-body-content .gsi-lightbox-link' });
+			}
+			closeEl.focus();
+		}
+		function gsiCloseModal() {
+			overlay.style.display = 'none';
+			document.body.classList.remove('gsi-modal-open');
+			body.innerHTML = '';
+		}
+		document.querySelectorAll('.gsi-item-modal-trigger').forEach(function(btn) {
+			btn.addEventListener('click', function() { gsiOpenModal(this.dataset.modalItem); });
+		});
+		closeEl.addEventListener('click', gsiCloseModal);
+		overlay.addEventListener('click', function(e) { if (e.target === overlay) gsiCloseModal(); });
+		document.addEventListener('keydown', function(e) {
+			if (e.key === 'Escape' && overlay.style.display !== 'none') gsiCloseModal();
+		});
+	}
 });
 </script>
 HTML;
@@ -93,7 +145,7 @@ function gsi_inject_assets($html) {
 	if (empty($GLOBALS['gsi_assets_needed'])) return $html;
 
 	$styles  = gsi_styles_markup() . gsi_custom_css_markup();
-	$scripts = gsi_scripts_markup();
+	$scripts = gsi_modal_overlay_markup() . gsi_scripts_markup();
 
 	if (stripos($html, '</head>') !== false) {
 		$html = preg_replace('/<\/head>/i', $styles . '</head>', $html, 1);
@@ -159,6 +211,7 @@ function gsi_init_db() {
 			link_page   TEXT	NOT NULL DEFAULT '',
 			link_url	TEXT	NOT NULL DEFAULT '',
 			link_label  TEXT	NOT NULL DEFAULT '',
+			modal_description TEXT NOT NULL DEFAULT '',
 			is_special  INTEGER NOT NULL DEFAULT 0,
 			image_side  TEXT	NOT NULL DEFAULT '',
 			price	   TEXT	NOT NULL DEFAULT '',
@@ -188,6 +241,9 @@ function gsi_init_db() {
 	}
 	if (!in_array('new_price', $cols)) {
 		$db->exec("ALTER TABLE gsi_items ADD COLUMN new_price TEXT NOT NULL DEFAULT ''");
+	}
+	if (!in_array('modal_description', $cols)) {
+		$db->exec("ALTER TABLE gsi_items ADD COLUMN modal_description TEXT NOT NULL DEFAULT ''");
 	}
 
 	// Migration: add enable_price to existing installs that predate this feature
@@ -536,6 +592,7 @@ function gsi_render_item($item, $images, $layout, $group_image_side, $enable_pri
 	$link_url   = gsi_item_link_url($item);
 	$link_label = $item['link_label'] !== '' ? htmlspecialchars($item['link_label']) : i18n_r('gs_items/lang_More_Info');
 	$is_special = (int)$item['is_special'];
+	$is_modal   = ($item['link_type'] === 'modal');
 	$splide_id  = 'gsi-splide-' . $item_id;
 
 	// Per-item image_side overrides group default (only meaningful for full layout)
@@ -589,7 +646,9 @@ function gsi_render_item($item, $images, $layout, $group_image_side, $enable_pri
 				?>
 			</div>
 			<?php endif ?>
-			<?php if ($link_url !== ''): ?>
+			<?php if ($is_modal): ?>
+			<button type="button" class="gsi-item-link gsi-item-modal-trigger" data-modal-item="<?= $item_id ?>"><?= $link_label ?></button>
+			<?php elseif ($link_url !== ''): ?>
 			<a class="gsi-item-link" href="<?= htmlspecialchars($link_url) ?>"<?= $item['link_type'] === 'external' ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= $link_label ?></a>
 			<?php endif ?>
 			<?php if ($enable_price && ($item['price'] !== '' || $item['new_price'] !== '')): ?>
@@ -607,6 +666,45 @@ function gsi_render_item($item, $images, $layout, $group_image_side, $enable_pri
 			<?php endif ?>
 		</div>
 	</div>
+	<?php if ($is_modal):
+		$GLOBALS['gsi_modal_needed'] = true;
+		$modal_desc = $item['modal_description'] ?? '';
+		if (function_exists('exec_filter')) $modal_desc = exec_filter('content', $modal_desc);
+	?>
+	<template class="gsi-modal-template" data-modal-item="<?= $item_id ?>">
+		<h3 class="gsi-modal-item-title"><?= htmlspecialchars($item['title']) ?></h3>
+		<?php if ($modal_desc !== ''): ?>
+		<div class="gsi-modal-item-desc"><?= $modal_desc ?></div>
+		<?php endif ?>
+		<?php if ($enable_price && ($item['price'] !== '' || $item['new_price'] !== '')): ?>
+		<div class="gsi-item-price-row gsi-modal-item-price">
+			<?php if ($item['new_price'] !== '' && $item['price'] !== ''):
+				$modal_discount = gsi_price_discount_percent($item['price'], $item['new_price']);
+			?>
+			<span class="gsi-price-new"><?= htmlspecialchars($item['new_price']) ?></span>
+			<span class="gsi-price-old"><?= htmlspecialchars($item['price']) ?></span>
+			<?php if ($modal_discount !== null): ?><span class="gsi-price-discount">-<?= $modal_discount ?>%</span><?php endif ?>
+			<?php elseif ($item['price'] !== ''): ?>
+			<span class="gsi-price-current"><?= htmlspecialchars($item['price']) ?></span>
+			<?php endif ?>
+		</div>
+		<?php endif ?>
+		<?php if ($has_images): ?>
+		<div class="gsi-modal-item-gallery">
+			<?php foreach ($images as $img):
+				$img_url   = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['filename'])));
+				$thumb_url = gsi_thumb_url($img['filename']);
+				$alt       = $img['alt_text'] !== '' ? $img['alt_text'] : $item['title'];
+				$img_title = !empty($img['title']) ? $img['title'] : $item['title'];
+			?>
+			<a href="<?= $img_url ?>" data-gallery="gsi-modal-<?= $item_id ?>" data-glightbox="description: <?= htmlspecialchars($img_title) ?>" class="gsi-lightbox-link gsi-modal-thumb">
+				<img src="<?= $thumb_url ?>" alt="<?= htmlspecialchars($alt) ?>" loading="lazy">
+			</a>
+			<?php endforeach ?>
+		</div>
+		<?php endif ?>
+	</template>
+	<?php endif ?>
 	<?php
 }
 
@@ -712,10 +810,11 @@ function gsi_handle_ajax($action) {
 			$group_id	= (int)($_POST['group_id'] ?? 0);
 			$title	   = trim(strip_tags($_POST['title']	  ?? ''));
 			$description = trim($_POST['description']		   ?? '');
-			$link_type   = in_array($_POST['link_type'] ?? '', ['none','internal','external']) ? $_POST['link_type'] : 'none';
+			$link_type   = in_array($_POST['link_type'] ?? '', ['none','internal','external','modal']) ? $_POST['link_type'] : 'none';
 			$link_page   = trim($_POST['link_page']  ?? '');
 			$link_url	= trim($_POST['link_url']   ?? '');
 			$link_label  = trim(strip_tags($_POST['link_label'] ?? ''));
+			$modal_description = trim($_POST['modal_description'] ?? '');
 			$is_special  = empty($_POST['is_special']) ? 0 : 1;
 			$image_side  = in_array($_POST['image_side'] ?? '', ['left','right']) ? $_POST['image_side'] : '';
 			if (!$title)	{ echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Title_Req')]); exit; }
@@ -731,13 +830,14 @@ function gsi_handle_ajax($action) {
 			$new_price = array_key_exists('new_price', $_POST) ? trim(strip_tags($_POST['new_price'])) : ($existing_item['new_price'] ?? '');
 			$db = gsi_db();
 			if ($id) {
-				$stmt = $db->prepare("UPDATE gsi_items SET title=:t,description=:d,link_type=:lt,link_page=:lp,link_url=:lu,link_label=:ll,is_special=:sp,image_side=:is,price=:pr,new_price=:np,updated=strftime('%s','now') WHERE id=:id");
+				$stmt = $db->prepare("UPDATE gsi_items SET title=:t,description=:d,link_type=:lt,link_page=:lp,link_url=:lu,link_label=:ll,modal_description=:md,is_special=:sp,image_side=:is,price=:pr,new_price=:np,updated=strftime('%s','now') WHERE id=:id");
 				$stmt->bindValue(':t',  $title,	   SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
 				$stmt->bindValue(':lt', $link_type,   SQLITE3_TEXT);
 				$stmt->bindValue(':lp', $link_page,   SQLITE3_TEXT);
 				$stmt->bindValue(':lu', $link_url,	SQLITE3_TEXT);
 				$stmt->bindValue(':ll', $link_label,  SQLITE3_TEXT);
+				$stmt->bindValue(':md', $modal_description, SQLITE3_TEXT);
 				$stmt->bindValue(':sp', $is_special,  SQLITE3_INTEGER);
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
 				$stmt->bindValue(':pr', $price,	   SQLITE3_TEXT);
@@ -746,7 +846,7 @@ function gsi_handle_ajax($action) {
 				$stmt->execute();
 			} else {
 				$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_items WHERE group_id=" . (int)$group_id) + 1;
-				$stmt = $db->prepare("INSERT INTO gsi_items (group_id,title,description,link_type,link_page,link_url,link_label,is_special,image_side,price,new_price,sort_order) VALUES (:gid,:t,:d,:lt,:lp,:lu,:ll,:sp,:is,:pr,:np,:so)");
+				$stmt = $db->prepare("INSERT INTO gsi_items (group_id,title,description,link_type,link_page,link_url,link_label,modal_description,is_special,image_side,price,new_price,sort_order) VALUES (:gid,:t,:d,:lt,:lp,:lu,:ll,:md,:sp,:is,:pr,:np,:so)");
 				$stmt->bindValue(':gid', $group_id,   SQLITE3_INTEGER);
 				$stmt->bindValue(':t',   $title,	  SQLITE3_TEXT);
 				$stmt->bindValue(':d',   $description,SQLITE3_TEXT);
@@ -754,6 +854,7 @@ function gsi_handle_ajax($action) {
 				$stmt->bindValue(':lp',  $link_page,  SQLITE3_TEXT);
 				$stmt->bindValue(':lu',  $link_url,   SQLITE3_TEXT);
 				$stmt->bindValue(':ll',  $link_label, SQLITE3_TEXT);
+				$stmt->bindValue(':md',  $modal_description, SQLITE3_TEXT);
 				$stmt->bindValue(':sp',  $is_special, SQLITE3_INTEGER);
 				$stmt->bindValue(':is',  $image_side, SQLITE3_TEXT);
 				$stmt->bindValue(':pr',  $price,	  SQLITE3_TEXT);

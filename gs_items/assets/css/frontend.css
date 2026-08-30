@@ -173,7 +173,10 @@
 	font-size: .8125rem;
 	font-weight: 600;
 	text-decoration: none;
+	border: none;
 	border-radius: 6px;
+	font-family: inherit;
+	cursor: pointer;
 	transition: background .15s, transform .15s;
 }
 .gsi-item-link:hover {
@@ -188,6 +191,13 @@
 	transition: transform .15s;
 }
 .gsi-item-link:hover::after { transform: translateX(3px); }
+
+button.gsi-item-link {
+	width: auto;
+	max-width: max-content;
+	appearance: none;
+	-webkit-appearance: none;
+}
 
 /* ── Price ────────────────────────────────────────────────────────────────── */
 .gsi-item-price-row {
@@ -277,4 +287,90 @@
 /* ── No-image card placeholder ───────────────────────────────────────────── */
 .gsi-item-no-image .gsi-item-body {
 	padding-top: 1.5rem;
+}
+
+/* ── Item "modal" link type ──────────────────────────────────────────────── */
+body.gsi-modal-open {
+	overflow: hidden;
+}
+.gsi-modal-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 9999;
+	background: rgba(17, 24, 39, .6);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1.5rem;
+}
+.gsi-modal-box {
+	position: relative;
+	background: #fff;
+	border-radius: 12px;
+	max-width: 850px;
+	width: 100%;
+	max-height: 85vh;
+	overflow-y: auto;
+	padding: 2rem;
+	box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+.gsi-modal-close {
+	position: absolute;
+	top: .75rem;
+	right: .75rem;
+	width: 32px;
+	height: 32px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #f3f4f6;
+	color: #4b5563;
+	border: none;
+	border-radius: 50%;
+	font-size: 1.25rem;
+	line-height: 1;
+	cursor: pointer;
+	transition: background .15s;
+}
+.gsi-modal-close:hover {
+	background: #e5e7eb;
+}
+.gsi-modal-item-title {
+	margin: 0 0 1rem;
+	padding-right: 2rem;
+	font-size: 1.35rem;
+	font-weight: 700;
+	color: #111827;
+}
+.gsi-modal-item-desc {
+	font-size: .9375rem;
+	color: #374151;
+	line-height: 1.65;
+}
+.gsi-modal-item-price {
+	margin-top: 1rem;
+	margin-bottom: 0;
+}
+.gsi-modal-item-gallery {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+	gap: .5rem;
+	margin-top: 1.25rem;
+}
+.gsi-modal-thumb {
+	display: block;
+	aspect-ratio: 1 / 1;
+	border-radius: 6px;
+	overflow: hidden;
+	background: #f3f4f6;
+}
+.gsi-modal-thumb img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+	transition: transform .2s;
+}
+.gsi-modal-thumb:hover img {
+	transform: scale(1.06);
 }
