@@ -10,16 +10,29 @@
 	margin: 1.75rem 0;
 }
 
-.gsi-layout-half  { grid-template-columns: repeat(2, 1fr); }
-.gsi-layout-third { grid-template-columns: repeat(3, 1fr); }
-.gsi-layout-full  { grid-template-columns: 1fr; }
+.gsi-layout-half   { grid-template-columns: repeat(2, 1fr); }
+.gsi-layout-third  { grid-template-columns: repeat(3, 1fr); }
+.gsi-layout-fourth { grid-template-columns: repeat(4, 1fr); }
+.gsi-layout-fifth  { grid-template-columns: repeat(5, 1fr); }
+.gsi-layout-full   { grid-template-columns: 1fr; }
 
 @media (max-width: 700px) {
 	.gsi-layout-half,
-	.gsi-layout-third { grid-template-columns: 1fr; }
+	.gsi-layout-third,
+	.gsi-layout-fourth,
+	.gsi-layout-fifth { grid-template-columns: 1fr; }
 }
 @media (min-width: 701px) and (max-width: 960px) {
-	.gsi-layout-third { grid-template-columns: repeat(2, 1fr); }
+	.gsi-layout-third  { grid-template-columns: repeat(2, 1fr); }
+	.gsi-layout-fourth { grid-template-columns: repeat(2, 1fr); }
+	.gsi-layout-fifth  { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 961px) and (max-width: 1200px) {
+	.gsi-layout-fourth { grid-template-columns: repeat(3, 1fr); }
+	.gsi-layout-fifth  { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 1201px) and (max-width: 1500px) {
+	.gsi-layout-fifth { grid-template-columns: repeat(4, 1fr); }
 }
 
 /* ── Item card — base ─────────────────────────────────────────────────────── */

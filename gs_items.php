@@ -3,7 +3,7 @@
 /*
 Plugin Name: Items Manager
 Description: Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)
-Version: 1.3
+Version: 1.4
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -26,7 +26,7 @@ define('GSI_THUMB_URL',  $SITEURL . 'data/thumbs/');
 register_plugin(
 	GSI_SLUG,
 	'Items Manager',
-	'1.3',
+	'1.4',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)',
@@ -738,7 +738,7 @@ function gsi_handle_ajax($action) {
 			$id		  = (int)($_POST['id'] ?? 0);
 			$name		= trim(strip_tags($_POST['name']		?? ''));
 			$description = trim($_POST['description']			?? '');
-			$layout	  = in_array($_POST['layout'] ?? '', ['full','half','third']) ? $_POST['layout'] : 'half';
+			$layout	  = in_array($_POST['layout'] ?? '', ['full','half','third','fourth','fifth']) ? $_POST['layout'] : 'half';
 			$image_side  = in_array($_POST['image_side'] ?? '', ['left','right','alternate']) ? $_POST['image_side'] : 'left';
 			$enable_price = empty($_POST['enable_price']) ? 0 : 1;
 			$custom_css = trim($_POST['custom_css'] ?? '');
