@@ -15,7 +15,9 @@ $image_side = $group['image_side'] ?? 'left';
 
 <link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/admin.css">
 <script src="<?= GSI_PLUGIN_URL ?>assets/js/Sortable.min.js"></script>
-<script src="<?= GSI_PLUGIN_URL ?>assets/js/tiny-editor-bundle.js"></script>
+
+<link rel="stylesheet" href="<?= GSI_PLUGIN_URL ?>assets/css/autumnnote.css">
+<script src="<?= GSI_PLUGIN_URL ?>assets/js/autumnnote.umd.js"></script>
 
 <div class="gsi-toast" id="gsi-toast"></div>
 
@@ -144,6 +146,16 @@ $image_side = $group['image_side'] ?? 'left';
 	<div class="gsi-field">
 		<label for="gsi-group-desc"><?= i18n_r('gs_items/lang_Description') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Desc_Hint') ?></span></label>
 		<textarea id="gsi-group-desc" rows="2" placeholder="Internal notes about this group…"><?= htmlspecialchars($group['description'] ?? '') ?></textarea>
+	</div>
+
+	<div class="gsi-field">
+		<label for="gsi-group-default-desc"><?= i18n_r('gs_items/lang_Default_Item_Description') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Default_Item_Description_Hint') ?></span></label>
+		<textarea id="gsi-group-default-desc" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="&lt;p class=&quot;item-body&quot;&gt;Intro content&lt;/p&gt;"><?= htmlspecialchars($group['default_description'] ?? '') ?></textarea>
+	</div>
+
+	<div class="gsi-field">
+		<label for="gsi-group-default-modal-desc"><?= i18n_r('gs_items/lang_Default_Modal_Description') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Default_Modal_Description_Hint') ?></span></label>
+		<textarea id="gsi-group-default-modal-desc" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="&lt;h3&gt;Your Title&lt;/h3&gt;&#10;&lt;p class=&quot;item-body&quot;&gt;Your content&lt;/p&gt;&#10;&lt;span class=&quot;offer&quot;&gt;€5.99&lt;/span&gt;"><?= htmlspecialchars($group['default_modal_description'] ?? '') ?></textarea>
 	</div>
 
 	<div class="gsi-field">
@@ -289,11 +301,13 @@ $image_side = $group['image_side'] ?? 'left';
 	data-group-layout="<?= htmlspecialchars($layout) ?>"
 	data-group-enable-price="<?= (int)($group['enable_price'] ?? 0) ?>"
 	data-upload-url="<?= htmlspecialchars(GSI_UPLOAD_URL) ?>"
+	data-default-desc="<?= htmlspecialchars($group['default_description'] ?? '') ?>"
+	data-default-modal-desc="<?= htmlspecialchars($group['default_modal_description'] ?? '') ?>"
 	style="display:none"></div>
 	
 <script>
 const LANG = <?php echo json_encode(array_combine(
-	$gsi_js_keys = ['lang_js_Order_Saved','lang_js_Group_Name_Req','lang_js_Saving','lang_js_Save_Changes','lang_js_Group_Saved','lang_js_Save_Failed','lang_js_Item_Deleted','lang_js_Delete_Failed','lang_js_Delete_Item','lang_js_Delete_Item_Msg','lang_js_Title_Req','lang_js_Item_Saved_Images','lang_js_Item_Saved','lang_js_Save_First','lang_js_Done','lang_js_Edit_Item','lang_js_Add_Item','lang_js_Save_Item','lang_js_No_Item_ID','lang_js_Image_Added','lang_js_Add_Failed','lang_js_Save_Upload_First','lang_js_Uploading','lang_js_Loading','lang_js_Loading_Images','lang_js_No_Images','lang_js_No_Link','lang_js_Internal_Page','lang_js_External_URL','lang_js_Link_Label','lang_js_Link_Placeholder','lang_js_Use_Group_Default','lang_js_Image_Left','lang_js_Image_Right','lang_js_Image_Pos','lang_js_Image_Pos_Hint','lang_js_Images','lang_js_Images_Hint','lang_js_Add_Images','lang_js_Mark_Special','lang_js_Special_Hint','lang_js_Description','lang_js_Cancel','lang_js_Item_Title_Ph','lang_js_Remove','lang_js_Price','lang_js_Price_Hint','lang_js_Price_Ph','lang_js_New_Price','lang_js_New_Price_Hint','lang_js_New_Price_Ph','lang_js_Update_Failed','lang_js_Image_Title','lang_js_Modal','lang_js_Modal_Description','lang_js_Modal_Description_Hint'],
+	$gsi_js_keys = ['lang_js_Order_Saved','lang_js_Group_Name_Req','lang_js_Saving','lang_js_Save_Changes','lang_js_Group_Saved','lang_js_Save_Failed','lang_js_Item_Deleted','lang_js_Delete_Failed','lang_js_Delete_Item','lang_js_Delete_Item_Msg','lang_js_Title_Req','lang_js_Item_Saved_Images','lang_js_Item_Saved','lang_js_Save_First','lang_js_Done','lang_js_Edit_Item','lang_js_Add_Item','lang_js_Save_Item','lang_js_No_Item_ID','lang_js_Image_Added','lang_js_Add_Failed','lang_js_Save_Upload_First','lang_js_Uploading','lang_js_Loading','lang_js_Loading_Images','lang_js_No_Images','lang_js_No_Link','lang_js_Internal_Page','lang_js_External_URL','lang_js_Link_Label','lang_js_Link_Placeholder','lang_js_Use_Group_Default','lang_js_Image_Left','lang_js_Image_Right','lang_js_Image_Pos','lang_js_Image_Pos_Hint','lang_js_Images','lang_js_Images_Hint','lang_js_Add_Images','lang_js_Mark_Special','lang_js_Special_Hint','lang_js_Description','lang_js_Cancel','lang_js_Item_Title_Ph','lang_js_Remove','lang_js_Price','lang_js_Price_Hint','lang_js_Price_Ph','lang_js_New_Price','lang_js_New_Price_Hint','lang_js_New_Price_Ph','lang_js_Update_Failed','lang_js_Image_Title','lang_js_Modal','lang_js_Modal_Description','lang_js_Modal_Description_Hint','lang_js_Insert_Default'],
 	array_map(function($k){ return i18n_r('gs_items/'.$k); }, $gsi_js_keys)
 )); ?>;
 </script>

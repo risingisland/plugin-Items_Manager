@@ -3,7 +3,7 @@
 /*
 Plugin Name: Items Manager
 Description: Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)
-Version: 1.4
+Version: 1.5
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -26,7 +26,7 @@ define('GSI_THUMB_URL',  $SITEURL . 'data/thumbs/');
 register_plugin(
 	GSI_SLUG,
 	'Items Manager',
-	'1.4',
+	'1.5',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)',
@@ -198,6 +198,8 @@ function gsi_init_db() {
 			image_side  TEXT	NOT NULL DEFAULT 'left',
 			enable_price INTEGER NOT NULL DEFAULT 0,
 			custom_css  TEXT	NOT NULL DEFAULT '',
+			default_description TEXT NOT NULL DEFAULT '',
+			default_modal_description TEXT NOT NULL DEFAULT '',
 			sort_order  INTEGER NOT NULL DEFAULT 0,
 			created	 INTEGER NOT NULL DEFAULT (strftime('%s','now')),
 			updated	 INTEGER NOT NULL DEFAULT (strftime('%s','now'))
@@ -255,6 +257,12 @@ function gsi_init_db() {
 	}
 	if (!in_array('custom_css', $gcols)) {
 		$db->exec("ALTER TABLE gsi_groups ADD COLUMN custom_css TEXT NOT NULL DEFAULT ''");
+	}
+	if (!in_array('default_description', $gcols)) {
+		$db->exec("ALTER TABLE gsi_groups ADD COLUMN default_description TEXT NOT NULL DEFAULT ''");
+	}
+	if (!in_array('default_modal_description', $gcols)) {
+		$db->exec("ALTER TABLE gsi_groups ADD COLUMN default_modal_description TEXT NOT NULL DEFAULT ''");
 	}
 
 	// Migration: add title to gsi_images
@@ -743,11 +751,13 @@ function gsi_handle_ajax($action) {
 			$enable_price = empty($_POST['enable_price']) ? 0 : 1;
 			$custom_css = trim($_POST['custom_css'] ?? '');
 			$custom_css = preg_replace('/<\/style\s*>/i', '', $custom_css);
+			$default_description	   = trim($_POST['default_description']	   ?? '');
+			$default_modal_description = trim($_POST['default_modal_description'] ?? '');
 			if (!$name) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Name_Req')]); exit; }
 			$db   = gsi_db();
 			$slug = gsi_unique_slug($name, $id);
 			if ($id) {
-				$stmt = $db->prepare("UPDATE gsi_groups SET name=:n,slug=:s,description=:d,layout=:l,image_side=:is,enable_price=:ep,custom_css=:cc,updated=strftime('%s','now') WHERE id=:id");
+				$stmt = $db->prepare("UPDATE gsi_groups SET name=:n,slug=:s,description=:d,layout=:l,image_side=:is,enable_price=:ep,custom_css=:cc,default_description=:dd,default_modal_description=:dmd,updated=strftime('%s','now') WHERE id=:id");
 				$stmt->bindValue(':n',  $name,		SQLITE3_TEXT);
 				$stmt->bindValue(':s',  $slug,		SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
@@ -755,11 +765,13 @@ function gsi_handle_ajax($action) {
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
 				$stmt->bindValue(':ep', $enable_price, SQLITE3_INTEGER);
 				$stmt->bindValue(':cc', $custom_css,  SQLITE3_TEXT);
+				$stmt->bindValue(':dd', $default_description,	   SQLITE3_TEXT);
+				$stmt->bindValue(':dmd', $default_modal_description, SQLITE3_TEXT);
 				$stmt->bindValue(':id', $id,		  SQLITE3_INTEGER);
 				$stmt->execute();
 			} else {
 				$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_groups") + 1;
-				$stmt = $db->prepare("INSERT INTO gsi_groups (name,slug,description,layout,image_side,enable_price,custom_css,sort_order) VALUES (:n,:s,:d,:l,:is,:ep,:cc,:so)");
+				$stmt = $db->prepare("INSERT INTO gsi_groups (name,slug,description,layout,image_side,enable_price,custom_css,default_description,default_modal_description,sort_order) VALUES (:n,:s,:d,:l,:is,:ep,:cc,:dd,:dmd,:so)");
 				$stmt->bindValue(':n',  $name,		SQLITE3_TEXT);
 				$stmt->bindValue(':s',  $slug,		SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
@@ -767,6 +779,8 @@ function gsi_handle_ajax($action) {
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
 				$stmt->bindValue(':ep', $enable_price, SQLITE3_INTEGER);
 				$stmt->bindValue(':cc', $custom_css,  SQLITE3_TEXT);
+				$stmt->bindValue(':dd', $default_description,	   SQLITE3_TEXT);
+				$stmt->bindValue(':dmd', $default_modal_description, SQLITE3_TEXT);
 				$stmt->bindValue(':so', $max,		 SQLITE3_INTEGER);
 				$stmt->execute();
 				$id = $db->lastInsertRowID();

@@ -5,6 +5,8 @@ var GSI_GROUP_ID   = _appData && _appData.dataset.groupId !== '' ? parseInt(_app
 var GSI_GROUP_LAYOUT = _appData ? _appData.dataset.groupLayout : 'half';
 var GSI_GROUP_ENABLE_PRICE = _appData ? parseInt(_appData.dataset.groupEnablePrice || '0') : 0;
 var GSI_UPLOAD_URL = _appData ? _appData.dataset.uploadUrl : '';
+var GSI_DEFAULT_DESC		= _appData ? (_appData.dataset.defaultDesc || '') : '';
+var GSI_DEFAULT_MODAL_DESC = _appData ? (_appData.dataset.defaultModalDesc || '') : '';
 
 // ── Toast ──────────────────────────────────────────────────────────────────────
 function gsiToast(msg, type) {
@@ -94,16 +96,22 @@ function gsiSaveGroup() {
 	var enable_price = enablePriceEl && enablePriceEl.checked ? 1 : 0;
 	var customCssEl = document.getElementById('gsi-group-custom-css');
 	var custom_css  = customCssEl ? customCssEl.value : '';
+	var defaultDescEl = document.getElementById('gsi-group-default-desc');
+	var default_description = defaultDescEl ? defaultDescEl.value : '';
+	var defaultModalDescEl = document.getElementById('gsi-group-default-modal-desc');
+	var default_modal_description = defaultModalDescEl ? defaultModalDescEl.value : '';
 	if (!name) { gsiToast(LANG.lang_js_Group_Name_Req, 'err'); return; }
 	var btn = document.getElementById('gsi-save-group-btn');
 	btn.disabled = true; btn.textContent = LANG.lang_js_Saving;
-	fetch(GSI_AJAX + 'save_group', {method:'POST', body: new URLSearchParams({id: GSI_GROUP_ID||0, name: name, description: desc, layout: layout, image_side: image_side, enable_price: enable_price, custom_css: custom_css})})
+	fetch(GSI_AJAX + 'save_group', {method:'POST', body: new URLSearchParams({id: GSI_GROUP_ID||0, name: name, description: desc, layout: layout, image_side: image_side, enable_price: enable_price, custom_css: custom_css, default_description: default_description, default_modal_description: default_modal_description})})
 	.then(function(r){ return r.json(); }).then(function(d) {
 		btn.disabled = false;
 		btn.textContent = LANG.lang_js_Save_Changes;
 		if (d.ok) {
 			gsiToast(LANG.lang_js_Group_Saved, 'ok');
 			GSI_GROUP_ENABLE_PRICE = enable_price;
+			GSI_DEFAULT_DESC = default_description;
+			GSI_DEFAULT_MODAL_DESC = default_modal_description;
 			if (!GSI_GROUP_ID) {
 				window.location = '?id=gs_items&gsi_view=edit_group&group_id=' + d.id;
 			} else {
@@ -211,21 +219,25 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 			+'</div></div>';
 	}
 
+	// Small "insert default content" icon
+	function gsiDefaultBtn(which) {
+		var title = LANG.lang_js_Insert_Default || 'Insert default content';
+		return ' <button type="button" class="gsi-insert-default-btn" onclick="gsiInsertDefaultContent(\''+which+'\')" title="'+title+'">'
+			+'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'
+			+'</button>';
+	}
+	var descDefaultBtn	   = GSI_DEFAULT_DESC	   ? gsiDefaultBtn('desc')  : '';
+	var modalDescDefaultBtn = GSI_DEFAULT_MODAL_DESC ? gsiDefaultBtn('modal') : '';
+
 	return '<div class="gsi-item-form" data-item-id="'+(v.id||0)+'" data-group-id="'+groupId+'" data-group-layout="'+groupLayout+'">'
 		+'<div class="gsi-modal-form-grid">'
 		+'<div class="gsi-field"><label>Title <span class="gsi-req">*</span></label><input type="text" id="gsi-item-title" value="'+gsiEsc(v.title||'')+'" placeholder="'+LANG.lang_js_Item_Title_Ph+'" autofocus></div>'
 		+'<div class="gsi-field gsi-field-check" style="padding-top:1.6rem"><label class="gsi-check-label"><input type="checkbox" id="gsi-item-special" '+isSpecial+'> '+LANG.lang_js_Mark_Special+'</label>'
 		+'<p class="gsi-field-hint" style="margin:.3rem 0 0 1.5rem">'+LANG.lang_js_Special_Hint+'</p></div>'
 		+'</div>'
-		+'<div class="gsi-field">'
-		+'<div class="gsi-source-toggle-wrap">'
-		+'<label style="margin:0">'+LANG.lang_js_Description+'</label>'
-		+'<button type="button" class="gsi-source-toggle" onclick="gsiToggleSource(this, \'gsi-item-desc\', \'gsi-item-desc-source\')" title="Toggle HTML source editing">'
-		+'&lt;/&gt;'
-		+'</button>'
-		+'</div>'
-		+'<div id="gsi-item-desc" class="gsi-tiny-editor" data-tiny-editor data-formatblock="no" data-fontname="no">'+( v.description||'')+'</div>'
-		+'<textarea id="gsi-item-desc-source" class="gsi-editor-source" style="display:none;width:100%;min-height:150px;font-family:monospace;font-size:0.85rem;padding:0.75rem;border:1px solid #d1d5db;border-radius:4px;background:#fafafa;color:#1f2937;resize:vertical;box-sizing:border-box;">'+( v.description||'')+'</textarea>'
+		+'<div class="gsi-field gsi-desc-wrap">'
+		+'<label>'+LANG.lang_js_Description+descDefaultBtn+'</label>'
+		+'<textarea id="gsi-item-desc" class="gsi-autumnnote-editor">'+gsiEsc(v.description||'')+'</textarea>'
 		+'</div>'
 		+priceHtml
 		+'<div class="gsi-field"><label>Link</label>'
@@ -242,14 +254,10 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 		+'<label style="display:block;font-size:.8rem;font-weight:600;color:#6b7280;margin:.75rem 0 .3rem">'+LANG.lang_js_Link_Label+'</label>'
 		+'<input type="text" id="gsi-link-label" value="'+gsiEsc(linkLabel)+'" placeholder="'+LANG.lang_js_Link_Placeholder+'"></div>'
 		+'<div id="gsi-link-modal" style="display:'+(linkType==='modal'?'':'none')+'" class="gsi-link-panel">'
-		+'<div class="gsi-source-toggle-wrap">'
-		+'<label style="margin:0">'+LANG.lang_js_Modal_Description+' <span class="gsi-field-hint">'+LANG.lang_js_Modal_Description_Hint+'</span></label>'
-		+'<button type="button" class="gsi-source-toggle" onclick="gsiToggleSource(this, \'gsi-item-modal-desc\', \'gsi-item-modal-desc-source\')" title="Toggle HTML source editing">'
-		+'&lt;/&gt;'
-		+'</button>'
+		+'<div class="gsi-field gsi-modal-desc-wrap">'
+		+'<label>'+LANG.lang_js_Modal_Description+modalDescDefaultBtn+' <span class="gsi-field-hint">'+LANG.lang_js_Modal_Description_Hint+'</span></label>'
+		+'<textarea id="gsi-item-modal-desc" class="gsi-autumnnote-editor">'+gsiEsc(v.modal_description||'')+'</textarea>'
 		+'</div>'
-		+'<div id="gsi-item-modal-desc" class="gsi-tiny-editor" data-tiny-editor data-formatblock="no" data-fontname="no">'+( v.modal_description||'')+'</div>'
-		+'<textarea id="gsi-item-modal-desc-source" class="gsi-editor-source" style="display:none;width:100%;min-height:150px;font-family:monospace;font-size:0.85rem;padding:0.75rem;border:1px solid #d1d5db;border-radius:4px;background:#fafafa;color:#1f2937;resize:vertical;box-sizing:border-box;">'+( v.modal_description||'')+'</textarea>'
 		+'</div>'
 		+'</div>'
 		+imgSideHtml
@@ -267,35 +275,104 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 		+'</div>';
 }
 
+// ── Auto-grow the code-view textarea as the user types ──────────────────────────
+function gsiAutoGrowCodeview(wrapperEl) {
+	if (!wrapperEl || typeof MutationObserver === 'undefined') return;
+
+	function grow(el) {
+		el.style.height = 'auto';           // let it shrink back down first
+		el.style.height = el.scrollHeight + 'px';
+	}
+
+	var observer = new MutationObserver(function(mutations) {
+		mutations.forEach(function(m) {
+			Array.prototype.forEach.call(m.addedNodes || [], function(node) {
+				if (node.nodeType === 1 && node.matches && node.matches('.an-codeview')) {
+					grow(node);
+					node.addEventListener('input', function() { grow(node); });
+				}
+			});
+		});
+	});
+	observer.observe(wrapperEl, { childList: true, subtree: true });
+}
+
 function gsiInitItemForm(item) {
-	// Initialize Tiny-Editor
-	if (window.__tinyEditor) {
-		var descEl = document.getElementById('gsi-item-desc');
-		if (descEl) {
-			window.__tinyEditor.transformToEditor(descEl);
-			if (window.__tinyEditor._instances) {
-				var instance = window.__tinyEditor._instances.find(function(inst) {
-					return inst.element === descEl;
-				});
-				if (instance) descEl._tinyEditorInstance = instance;
+	var lib = window.AutumnNote || window.autumnnote || {};
+	var Ctor = lib.default || lib;
+	// AutumnNote.buttons 
+	var B = lib.buttons || {};
+
+	// Strip any button name that didn't resolve
+	function cleanToolbar(groups) {
+		return groups
+			.map(function(group) { return group.filter(Boolean); })
+			.filter(function(group) { return group.length; });
+	}
+
+	// Description toolbar
+	var descToolbar = cleanToolbar([
+		[B.undoBtn, B.redoBtn],
+		[B.boldBtn, B.italicBtn, B.underlineBtn, B.strikeBtn],
+		[B.superscriptBtn, B.subscriptBtn],
+		[B.foreColorBtn, B.backColorBtn],
+		[B.alignLeftBtn, B.alignCenterBtn, B.alignRightBtn, B.alignJustifyBtn],
+		[B.ulBtn, B.olBtn, B.checklistBtn, B.indentBtn, B.outdentBtn],
+		[B.emojiBtn],
+		[B.codeviewBtn],
+	]);
+
+	// Modal description toolbar
+	var modalDescToolbar = cleanToolbar([
+		[B.paragraphStyleBtn],
+		[B.undoBtn, B.redoBtn],
+		[B.boldBtn, B.italicBtn, B.underlineBtn, B.strikeBtn],
+		[B.superscriptBtn, B.subscriptBtn],
+		[B.foreColorBtn, B.backColorBtn],
+		[B.alignLeftBtn, B.alignCenterBtn, B.alignRightBtn, B.alignJustifyBtn],
+		[B.ulBtn, B.olBtn, B.checklistBtn, B.indentBtn, B.outdentBtn],
+		[B.hrBtn, B.emojiBtn],
+		[B.codeviewBtn],
+	]);
+
+	function mountAutumnNote(targetEl, toolbar) {
+		if (!targetEl || !Ctor) return null;
+		var opts = toolbar && toolbar.length ? { toolbar: toolbar } : {};
+		var inst = null;
+		try {
+			if (typeof Ctor.create === 'function') {
+				inst = Ctor.create(targetEl, opts);
+			} else if (typeof lib.create === 'function') {
+				inst = lib.create(targetEl, opts);
+			} else if (typeof Ctor === 'function') {
+				try { inst = new Ctor(targetEl, opts); } catch(e) { inst = Ctor(targetEl, opts); }
 			}
+		} catch(err) {
+			console.error('AutumnNote failed to mount:', err);
 		}
 
-		var modalDescEl = document.getElementById('gsi-item-modal-desc');
-		if (modalDescEl) {
-			window.__tinyEditor.transformToEditor(modalDescEl);
-			if (window.__tinyEditor._instances) {
-				var modalInstance = window.__tinyEditor._instances.find(function(inst) {
-					return inst.element === modalDescEl;
-				});
-				if (modalInstance) modalDescEl._tinyEditorInstance = modalInstance;
-			}
+		if (inst) {
+			targetEl.style.setProperty('display', 'none', 'important');
 		}
+		return inst;
 	}
-	
+
+	// Mount each field with its own toolbar
+	var descEl = document.getElementById('gsi-item-desc');
+	if (descEl) {
+		descEl._autumnNoteInstance = mountAutumnNote(descEl, descToolbar);
+		gsiAutoGrowCodeview(descEl.closest('.gsi-desc-wrap'));
+	}
+
+	var modalDescEl = document.getElementById('gsi-item-modal-desc');
+	if (modalDescEl) {
+		modalDescEl._autumnNoteInstance = mountAutumnNote(modalDescEl, modalDescToolbar);
+		gsiAutoGrowCodeview(modalDescEl.closest('.gsi-modal-desc-wrap'));
+	}
+
 	var grid = document.getElementById('gsi-images-grid');
 	if (grid) gsiInitImageSort(grid);
-	
+
 	document.querySelectorAll('.gsi-item-form .gsi-radio-opt input[name="gsi_item_side"]').forEach(function(r) {
 		r.addEventListener('change', function() {
 			document.querySelectorAll('.gsi-item-form .gsi-radio-opt').forEach(function(el){ el.classList.remove('active'); });
@@ -357,136 +434,45 @@ function gsiUpdateImageTitle(id, title) {
 	});
 }
 
-// ── Source toggle for Tiny-Editor ─────────────────────────────────────────────
-function gsiToggleSource(btn, editorId, sourceId) {
-	if (!btn) return;
+function gsiGetEditorContent(el) {
+	if (!el) return '';
+	var inst = el._autumnNoteInstance;
+	if (inst) {
+		if (typeof inst.getContent === 'function') return inst.getContent();
+		if (typeof inst.getHTML === 'function') return inst.getHTML();
+		if (typeof inst.value !== 'undefined') return inst.value;
+	}
+	var parent = el.parentElement;
+	if (parent) {
+		var editable = parent.querySelector('[contenteditable="true"]');
+		if (editable) return editable.innerHTML;
+	}
+	return el.value || el.innerHTML || '';
+}
 
-	var editor = document.getElementById(editorId);
-	var source = document.getElementById(sourceId);
-
-	if (!editor) {
-		console.warn('gsiToggleSource: could not find editor #' + editorId);
-		return;
-	}
-	if (!source) {
-		console.warn('gsiToggleSource: could not find source textarea #' + sourceId);
-		return;
-	}
-	
-	// Find the Tiny-Editor instance
-	if (!editor._tinyEditorInstance && window.__tinyEditor && window.__tinyEditor._instances) {
-		var instance = window.__tinyEditor._instances.find(function(inst) {
-			return inst.element === editor;
-		});
-		if (instance) {
-			editor._tinyEditorInstance = instance;
-		}
-	}
-	
-	if (btn.classList.contains('active')) {
-		// ── Switch to WYSIWYG ──────────────────────────────────────────────────
-		btn.classList.remove('active');
-		btn.innerHTML = '&lt;/&gt;';
-		var html = source.value || '';
-		
-		if (editor._tinyEditorInstance) {
-			try {
-				editor._tinyEditorInstance.setContent(html);
-			} catch(e) {
-				editor.innerHTML = html;
-			}
-		} else {
-			editor.innerHTML = html;
-		}
-		
-		// Show editor, hide source
-		editor.style.display = '';
-		source.style.display = 'none';
-		
+// ── Insert a group's default content into an item's Description / Modal ────────
+function gsiInsertDefaultContent(which) {
+	var el   = document.getElementById(which === 'modal' ? 'gsi-item-modal-desc' : 'gsi-item-desc');
+	var html = which === 'modal' ? GSI_DEFAULT_MODAL_DESC : GSI_DEFAULT_DESC;
+	if (!el || !html) return;
+	var inst = el._autumnNoteInstance;
+	if (inst && typeof inst.insertHTML === 'function') {
+		if (typeof inst.focus === 'function') inst.focus();
+		inst.insertHTML(html);
 	} else {
-		// ── Switch to Source ──────────────────────────────────────────────────
-		btn.classList.add('active');
-		btn.innerHTML = '&lt;/&gt;';
-		var html = '';
-		
-		if (editor._tinyEditorInstance) {
-			try {
-				html = editor._tinyEditorInstance.getContent();
-			} catch(e) {
-				html = editor.innerHTML;
-			}
-		} else {
-			html = editor.innerHTML;
-		}
-		
-		// Set the source textarea content
-		source.value = html || '';
-		
-		// Hide editor, show source with block display
-		editor.style.display = 'none';
-		source.style.display = 'block';
-		source.style.width = '100%';
-		source.style.minHeight = '150px';
-		source.style.fontFamily = 'monospace';
-		source.style.fontSize = '0.85rem';
-		source.style.padding = '0.75rem';
-		source.style.border = '1px solid #d1d5db';
-		source.style.borderRadius = '4px';
-		source.style.background = '#fafafa';
-		source.style.color = '#1f2937';
-		source.style.resize = 'vertical';
-		source.style.boxSizing = 'border-box';
-		
-		source.focus();
-		
-		// Auto-resize the textarea to fit content
-		gsiAutoResizeSource(source);
+		// Fallback for a plain textarea, e.g. if AutumnNote failed to mount
+		el.value = (el.value ? el.value + '\n' : '') + html;
 	}
 }
-
-// Helper: Auto-resize source textarea
-function gsiAutoResizeSource(el) {
-	if (!el) return;
-	el.style.height = 'auto';
-	el.style.height = Math.min(el.scrollHeight, 400) + 'px';
-}
-
-// Add auto-resize when typing in source mode
-document.addEventListener('input', function(e) {
-	if (e.target && e.target.classList && e.target.classList.contains('gsi-editor-source')) {
-		gsiAutoResizeSource(e.target);
-	}
-});
 
 function gsiSaveItem() {
 	var form	  = document.querySelector('.gsi-item-form');
 	var itemId	= parseInt(form.dataset.itemId)  || 0;
 	var groupId   = parseInt(form.dataset.groupId) || 0;
 	var title	 = document.getElementById('gsi-item-title').value.trim();
-	var descEl	= document.getElementById('gsi-item-desc');
-	var sourceEl  = document.getElementById('gsi-item-desc-source');
-	var desc;
-	
-	// Check if we're in source mode
-	if (sourceEl && sourceEl.style.display !== 'none') {
-		desc = sourceEl.value.trim();
-	} else if (descEl) {
-		desc = descEl.innerHTML.trim();
-	} else {
-		desc = '';
-	}
+	var desc	  = gsiGetEditorContent(document.getElementById('gsi-item-desc')).trim();
+	var modalDesc = gsiGetEditorContent(document.getElementById('gsi-item-modal-desc')).trim();
 
-	var modalDescEl   = document.getElementById('gsi-item-modal-desc');
-	var modalSourceEl = document.getElementById('gsi-item-modal-desc-source');
-	var modalDesc;
-	if (modalSourceEl && modalSourceEl.style.display !== 'none') {
-		modalDesc = modalSourceEl.value.trim();
-	} else if (modalDescEl) {
-		modalDesc = modalDescEl.innerHTML.trim();
-	} else {
-		modalDesc = '';
-	}
-	
 	var linkType  = document.getElementById('gsi-link-type-val').value || 'none';
 	var linkPageEl = document.getElementById('gsi-link-page');
 	var linkUrlEl  = document.getElementById('gsi-link-url');
@@ -506,8 +492,6 @@ function gsiSaveItem() {
 		link_type:linkType, link_page:linkPage, link_url:linkUrl,
 		link_label:linkLabel, modal_description:modalDesc, is_special:isSpecial, image_side:imageSide
 	};
-	// Price fields only exist in the DOM when the group has price fields enabled -
-	// omit them entirely otherwise so the backend leaves any stored values untouched.
 	var priceEl	= document.getElementById('gsi-item-price');
 	var newPriceEl = document.getElementById('gsi-item-new-price');
 	if (priceEl)	params.price	 = priceEl.value.trim();
@@ -517,11 +501,9 @@ function gsiSaveItem() {
 		btn.disabled = false;
 		if (d.ok) {
 			if (!itemId) {
-				// New item — update the form's item ID so images can be added immediately
 				form.dataset.itemId = d.id;
 				btn.textContent = LANG.lang_js_Save_Item;
 				gsiToast(LANG.lang_js_Item_Saved_Images, 'ok');
-				// Update modal title and show a close+reload button
 				document.getElementById('gsi-item-modal-title').textContent = LANG.lang_js_Edit_Item;
 				var footer = form.querySelector('.gsi-modal-footer');
 				var doneBtn = footer.querySelector('.gsi-done-btn');
