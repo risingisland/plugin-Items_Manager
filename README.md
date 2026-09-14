@@ -1,4 +1,4 @@
-# GS Items
+# Items Manager
 
 A GetSimpleCMS-CE plugin for managing product or service listings, organised into groups with flexible card layouts, image carousels, and lightbox support.
 
