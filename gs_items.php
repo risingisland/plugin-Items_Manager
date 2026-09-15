@@ -3,7 +3,7 @@
 /*
 Plugin Name: Items Manager
 Description: Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)
-Version: 1.5
+Version: 1.6
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -43,6 +43,7 @@ gsi_init_db();
 
 $GLOBALS['gsi_assets_needed'] = false;
 $GLOBALS['gsi_custom_css']	= [];
+$GLOBALS['gsi_custom_js']	= [];
 $GLOBALS['gsi_modal_needed']  = false;
 
 add_action('index-pretemplate', 'gsi_start_asset_buffer');
@@ -64,6 +65,13 @@ function gsi_custom_css_markup() {
 	if (empty($GLOBALS['gsi_custom_css'])) return '';
 	$css = implode("\n", $GLOBALS['gsi_custom_css']);
 	return "\n\n<style id=\"gsi-custom-css\">\n{$css}\n</style>\n\n";
+}
+
+// Per-group Custom JS
+function gsi_custom_js_markup() {
+	if (empty($GLOBALS['gsi_custom_js'])) return '';
+	$csj = implode("\n", $GLOBALS['gsi_custom_js']);
+	return "\n\n<script id=\"gsi-custom-js\">\n{$csj}\n</script>\n\n";
 }
 
 // Shared modal dialog chrome
@@ -144,19 +152,19 @@ HTML;
 function gsi_inject_assets($html) {
 	if (empty($GLOBALS['gsi_assets_needed'])) return $html;
 
-	$styles  = gsi_styles_markup() . gsi_custom_css_markup();
-	$scripts = gsi_modal_overlay_markup() . gsi_scripts_markup();
+	$head_assets = gsi_styles_markup() . gsi_custom_css_markup();
+	$body_assets = gsi_modal_overlay_markup() . gsi_scripts_markup() . gsi_custom_js_markup();
 
 	if (stripos($html, '</head>') !== false) {
-		$html = preg_replace('/<\/head>/i', $styles . '</head>', $html, 1);
+		$html = preg_replace('/<\/head>/i', $head_assets . '</head>', $html, 1);
 	} else {
-		$html = $styles . $html;
+		$html = $head_assets . $html;
 	}
 
 	if (stripos($html, '</body>') !== false) {
-		$html = preg_replace('/<\/body>/i', $scripts . '</body>', $html, 1);
+		$html = preg_replace('/<\/body>/i', $body_assets . '</body>', $html, 1);
 	} else {
-		$html .= $scripts;
+		$html .= $body_assets;
 	}
 
 	return $html;
@@ -198,6 +206,7 @@ function gsi_init_db() {
 			image_side  TEXT	NOT NULL DEFAULT 'left',
 			enable_price INTEGER NOT NULL DEFAULT 0,
 			custom_css  TEXT	NOT NULL DEFAULT '',
+			custom_js  TEXT	NOT NULL DEFAULT '',
 			default_description TEXT NOT NULL DEFAULT '',
 			default_modal_description TEXT NOT NULL DEFAULT '',
 			sort_order  INTEGER NOT NULL DEFAULT 0,
@@ -257,6 +266,9 @@ function gsi_init_db() {
 	}
 	if (!in_array('custom_css', $gcols)) {
 		$db->exec("ALTER TABLE gsi_groups ADD COLUMN custom_css TEXT NOT NULL DEFAULT ''");
+	}
+	if (!in_array('custom_js', $gcols)) {
+		$db->exec("ALTER TABLE gsi_groups ADD COLUMN custom_js TEXT NOT NULL DEFAULT ''");
 	}
 	if (!in_array('default_description', $gcols)) {
 		$db->exec("ALTER TABLE gsi_groups ADD COLUMN default_description TEXT NOT NULL DEFAULT ''");
@@ -583,6 +595,9 @@ function gsi_render_group($group) {
 	if (!empty($group['custom_css'])) {
 		$GLOBALS['gsi_custom_css'][$group['id']] = $group['custom_css'];
 	}
+	if (!empty($group['custom_js'])) {
+		$GLOBALS['gsi_custom_js'][$group['id']] = $group['custom_js'];
+	}
 	echo '<div id="' . htmlspecialchars($group['slug']) . '" class="gsi-group gsi-layout-' . htmlspecialchars($layout) . '" data-group="' . (int)$group['id'] . '">';
 	$i = 0;
 	foreach ($items as $item) {
@@ -751,13 +766,15 @@ function gsi_handle_ajax($action) {
 			$enable_price = empty($_POST['enable_price']) ? 0 : 1;
 			$custom_css = trim($_POST['custom_css'] ?? '');
 			$custom_css = preg_replace('/<\/style\s*>/i', '', $custom_css);
+			$custom_js = trim($_POST['custom_js'] ?? '');
+			$custom_js = preg_replace('/<\/script\s*>/i', '', $custom_js);
 			$default_description	   = trim($_POST['default_description']	   ?? '');
 			$default_modal_description = trim($_POST['default_modal_description'] ?? '');
 			if (!$name) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Name_Req')]); exit; }
 			$db   = gsi_db();
 			$slug = gsi_unique_slug($name, $id);
 			if ($id) {
-				$stmt = $db->prepare("UPDATE gsi_groups SET name=:n,slug=:s,description=:d,layout=:l,image_side=:is,enable_price=:ep,custom_css=:cc,default_description=:dd,default_modal_description=:dmd,updated=strftime('%s','now') WHERE id=:id");
+				$stmt = $db->prepare("UPDATE gsi_groups SET name=:n,slug=:s,description=:d,layout=:l,image_side=:is,enable_price=:ep,custom_css=:cc,custom_js=:cjs,default_description=:dd,default_modal_description=:dmd,updated=strftime('%s','now') WHERE id=:id");
 				$stmt->bindValue(':n',  $name,		SQLITE3_TEXT);
 				$stmt->bindValue(':s',  $slug,		SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
@@ -765,13 +782,14 @@ function gsi_handle_ajax($action) {
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
 				$stmt->bindValue(':ep', $enable_price, SQLITE3_INTEGER);
 				$stmt->bindValue(':cc', $custom_css,  SQLITE3_TEXT);
+				$stmt->bindValue(':cjs', $custom_js,  SQLITE3_TEXT);
 				$stmt->bindValue(':dd', $default_description,	   SQLITE3_TEXT);
 				$stmt->bindValue(':dmd', $default_modal_description, SQLITE3_TEXT);
 				$stmt->bindValue(':id', $id,		  SQLITE3_INTEGER);
 				$stmt->execute();
 			} else {
 				$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_groups") + 1;
-				$stmt = $db->prepare("INSERT INTO gsi_groups (name,slug,description,layout,image_side,enable_price,custom_css,default_description,default_modal_description,sort_order) VALUES (:n,:s,:d,:l,:is,:ep,:cc,:dd,:dmd,:so)");
+				$stmt = $db->prepare("INSERT INTO gsi_groups (name,slug,description,layout,image_side,enable_price,custom_css,custom_js,default_description,default_modal_description,sort_order) VALUES (:n,:s,:d,:l,:is,:ep,:cc,:cjs,:dd,:dmd,:so)");
 				$stmt->bindValue(':n',  $name,		SQLITE3_TEXT);
 				$stmt->bindValue(':s',  $slug,		SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
@@ -779,6 +797,7 @@ function gsi_handle_ajax($action) {
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
 				$stmt->bindValue(':ep', $enable_price, SQLITE3_INTEGER);
 				$stmt->bindValue(':cc', $custom_css,  SQLITE3_TEXT);
+				$stmt->bindValue(':cjs', $custom_js,  SQLITE3_TEXT);
 				$stmt->bindValue(':dd', $default_description,	   SQLITE3_TEXT);
 				$stmt->bindValue(':dmd', $default_modal_description, SQLITE3_TEXT);
 				$stmt->bindValue(':so', $max,		 SQLITE3_INTEGER);

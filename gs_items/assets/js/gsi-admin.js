@@ -96,6 +96,8 @@ function gsiSaveGroup() {
 	var enable_price = enablePriceEl && enablePriceEl.checked ? 1 : 0;
 	var customCssEl = document.getElementById('gsi-group-custom-css');
 	var custom_css  = customCssEl ? customCssEl.value : '';
+	var customJsEl = document.getElementById('gsi-group-custom-js');
+	var custom_js  = customJsEl ? customJsEl.value : '';
 	var defaultDescEl = document.getElementById('gsi-group-default-desc');
 	var default_description = defaultDescEl ? defaultDescEl.value : '';
 	var defaultModalDescEl = document.getElementById('gsi-group-default-modal-desc');
@@ -103,7 +105,7 @@ function gsiSaveGroup() {
 	if (!name) { gsiToast(LANG.lang_js_Group_Name_Req, 'err'); return; }
 	var btn = document.getElementById('gsi-save-group-btn');
 	btn.disabled = true; btn.textContent = LANG.lang_js_Saving;
-	fetch(GSI_AJAX + 'save_group', {method:'POST', body: new URLSearchParams({id: GSI_GROUP_ID||0, name: name, description: desc, layout: layout, image_side: image_side, enable_price: enable_price, custom_css: custom_css, default_description: default_description, default_modal_description: default_modal_description})})
+	fetch(GSI_AJAX + 'save_group', {method:'POST', body: new URLSearchParams({id: GSI_GROUP_ID||0, name: name, description: desc, layout: layout, image_side: image_side, enable_price: enable_price, custom_css: custom_css, custom_js: custom_js, default_description: default_description, default_modal_description: default_modal_description})})
 	.then(function(r){ return r.json(); }).then(function(d) {
 		btn.disabled = false;
 		btn.textContent = LANG.lang_js_Save_Changes;

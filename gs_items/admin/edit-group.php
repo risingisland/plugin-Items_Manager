@@ -119,7 +119,7 @@ $image_side = $group['image_side'] ?? 'left';
 <!-- ── Group settings ──────────────────────────────────────────────────────── -->
 <div class="gsi-accordion <?= $is_new ? 'open' : '' ?>" id="gsi-settings-accordion">
 	<div class="gsi-accordion-head" onclick="gsiToggleAccordion('gsi-settings-accordion')">
-		<span class="gsi-accordion-head-left">
+		<span title="group-id=<?= $group_id ?>" class="gsi-accordion-head-left">
 			<svg xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;" width="22" height="22" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none" /><path fill="currentColor" d="M5.25 6.5A2.25 2.25 0 0 0 3 8.75v4.5a2.25 2.25 0 0 0 2.25 2.25H8v-9zm7.238 8.365a3.7 3.7 0 0 0-.508.635H9.5v-9h5v6.353zM20.715 8q.08 0 .158.004A2.25 2.25 0 0 0 18.75 6.5H16v4.853l2.39-2.39A3.28 3.28 0 0 1 20.714 8zm0 1h-.002c-.585 0-1.17.223-1.615.67l-5.902 5.902a2.7 2.7 0 0 0-.707 1.247l-.458 1.831a1.087 1.087 0 0 0 1.319 1.318l1.83-.457a2.7 2.7 0 0 0 1.248-.707l5.902-5.902A2.286 2.286 0 0 0 20.715 9" /></svg>
 			<?= i18n_r('gs_items/lang_Group_Settings') ?>
 		</span>
@@ -160,8 +160,14 @@ $image_side = $group['image_side'] ?? 'left';
 
 	<div class="gsi-field">
 		<label for="gsi-group-custom-css"><?= i18n_r('gs_items/lang_Custom_CSS') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Custom_CSS_Hint') ?></span></label>
-		<textarea id="gsi-group-custom-css" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="#<?= htmlspecialchars($group['slug'] ?: 'group-slug') ?> .gsi-item-title { color: #2764e7; }"><?= htmlspecialchars($group['custom_css'] ?? '') ?></textarea>
-		<p class="gsi-field-hint" style="margin:.3rem 0 0"><?= i18n_r('gs_items/lang_Custom_CSS_Scope') ?> <code class="gsi-code-inline">#<?= htmlspecialchars($group['slug'] ?: 'group-slug') ?></code></p>
+		<textarea id="gsi-group-custom-css" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="#<?= htmlspecialchars(($group['slug'] ?? '') ?: 'group-slug') ?> .gsi-item-title { color: #2764e7; }"><?= htmlspecialchars($group['custom_css'] ?? '') ?></textarea>
+		<p class="gsi-field-hint" style="margin:.3rem 0 0"><?= i18n_r('gs_items/lang_Custom_CSS_Scope') ?> <code class="gsi-code-inline">#<?= htmlspecialchars(($group['slug'] ?? '') ?: 'group-slug') ?></code></p>
+	</div>
+	
+	<div class="gsi-field">
+		<label for="gsi-group-custom-js"><?= i18n_r('gs_items/lang_Custom_JS') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Custom_JS_Hint') ?></span></label>
+		<textarea id="gsi-group-custom-js" name="custom_js" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="console.log('Group #<?= htmlspecialchars(($group['slug'] ?? '') ?: 'group-slug') ?> loaded');"><?= htmlspecialchars($group['custom_js'] ?? '') ?></textarea>
+		<p class="gsi-field-hint" style="margin:.3rem 0 0"><?= i18n_r('gs_items/lang_Custom_JS_Scope') ?></p>
 	</div>
 
 	<div class="gsi-field gsi-field-check">
@@ -268,7 +274,7 @@ $image_side = $group['image_side'] ?? 'left';
 			<?php else: ?><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d0d5dd" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><?php endif ?>
 		</div>
 		<div class="gsi-item-info">
-			<span class="gsi-item-title-text"><?= htmlspecialchars($it['title']) ?></span>
+			<span title="data-item=<?= $it['id'] ?>" class="gsi-item-title-text"><?= htmlspecialchars($it['title']) ?></span>
 			<span class="gsi-item-pills">
 				<?php if ($it['is_special']): ?><span class="gsi-pill gsi-pill-special"><svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <?= i18n_r('gs_items/lang_Special') ?></span><?php endif ?>
 				<?php if ($img_count): ?><span class="gsi-pill"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg> <?= $img_count ?></span><?php endif ?>
