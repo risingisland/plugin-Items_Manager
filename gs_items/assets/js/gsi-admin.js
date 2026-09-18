@@ -277,6 +277,30 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 		+'</div>';
 }
 
+// ── Custom toolbar buttons ───────────────────────────────────────────────────────
+var _gsiCustomButtonsRegistered = false;
+function gsiRegisterCustomButtons(lib) {
+	if (_gsiCustomButtonsRegistered || !lib || typeof lib.registerButton !== 'function') return;
+	lib.registerButton({
+		name: 'removeFormatBtn',
+		icon: 'eraser',          // FA icon name; falls back to built-in SVG
+		tooltip: 'Remove Format',
+		action: function(ctx) {
+			ctx.focus();
+			document.execCommand('removeFormat', false, null);
+		},
+	});
+	_gsiCustomButtonsRegistered = true;
+}
+
+// Custom-registered buttons SVG fallback
+function gsiApplyCustomButtonIcon(wrapperEl) {
+	if (!wrapperEl) return;
+	var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"><path d="M0 0h24v24H0z" fill="none"/><path fill="currentColor" d="M21 12.41c.78-.78.78-2.05 0-2.83l-5.59-5.59c-.78-.78-2.05-.78-2.83 0L3 13.59c-.78.78-.78 2.05 0 2.83l4.29 4.29c.19.19.44.29.71.29h14v-2h-7.59zm-7-7L19.59 11L17 13.59L11.41 8zM8.41 19l-4-4L10 9.41L15.59 15l-4 4H8.42Z"/></svg>';
+	var btn = wrapperEl.querySelector('[aria-label="Remove Format"], [title="Remove Format"]');
+	if (btn) btn.innerHTML = svg;
+}
+
 // ── Auto-grow the code-view textarea as the user types ──────────────────────────
 function gsiAutoGrowCodeview(wrapperEl) {
 	if (!wrapperEl || typeof MutationObserver === 'undefined') return;
@@ -304,6 +328,7 @@ function gsiInitItemForm(item) {
 	var Ctor = lib.default || lib;
 	// AutumnNote.buttons 
 	var B = lib.buttons || {};
+	gsiRegisterCustomButtons(lib);
 
 	// Strip any button name that didn't resolve
 	function cleanToolbar(groups) {
@@ -318,6 +343,7 @@ function gsiInitItemForm(item) {
 		[B.boldBtn, B.italicBtn, B.underlineBtn, B.strikeBtn],
 		[B.superscriptBtn, B.subscriptBtn],
 		[B.foreColorBtn, B.backColorBtn],
+		['removeFormatBtn'],
 		[B.alignLeftBtn, B.alignCenterBtn, B.alignRightBtn, B.alignJustifyBtn],
 		[B.ulBtn, B.olBtn, B.checklistBtn, B.indentBtn, B.outdentBtn],
 		[B.emojiBtn],
@@ -331,6 +357,7 @@ function gsiInitItemForm(item) {
 		[B.boldBtn, B.italicBtn, B.underlineBtn, B.strikeBtn],
 		[B.superscriptBtn, B.subscriptBtn],
 		[B.foreColorBtn, B.backColorBtn],
+		['removeFormatBtn'],
 		[B.alignLeftBtn, B.alignCenterBtn, B.alignRightBtn, B.alignJustifyBtn],
 		[B.ulBtn, B.olBtn, B.checklistBtn, B.indentBtn, B.outdentBtn],
 		[B.hrBtn, B.emojiBtn],
@@ -364,12 +391,14 @@ function gsiInitItemForm(item) {
 	if (descEl) {
 		descEl._autumnNoteInstance = mountAutumnNote(descEl, descToolbar);
 		gsiAutoGrowCodeview(descEl.closest('.gsi-desc-wrap'));
+		gsiApplyCustomButtonIcon(descEl.closest('.gsi-desc-wrap'));
 	}
 
 	var modalDescEl = document.getElementById('gsi-item-modal-desc');
 	if (modalDescEl) {
 		modalDescEl._autumnNoteInstance = mountAutumnNote(modalDescEl, modalDescToolbar);
 		gsiAutoGrowCodeview(modalDescEl.closest('.gsi-modal-desc-wrap'));
+		gsiApplyCustomButtonIcon(modalDescEl.closest('.gsi-modal-desc-wrap'));
 	}
 
 	var grid = document.getElementById('gsi-images-grid');
