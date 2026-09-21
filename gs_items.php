@@ -224,6 +224,7 @@ function gsi_init_db() {
 			link_label  TEXT	NOT NULL DEFAULT '',
 			modal_description TEXT NOT NULL DEFAULT '',
 			is_special  INTEGER NOT NULL DEFAULT 0,
+			special_text TEXT   NOT NULL DEFAULT '',
 			image_side  TEXT	NOT NULL DEFAULT '',
 			price	   TEXT	NOT NULL DEFAULT '',
 			new_price   TEXT	NOT NULL DEFAULT '',
@@ -255,6 +256,9 @@ function gsi_init_db() {
 	}
 	if (!in_array('modal_description', $cols)) {
 		$db->exec("ALTER TABLE gsi_items ADD COLUMN modal_description TEXT NOT NULL DEFAULT ''");
+	}
+	if (!in_array('special_text', $cols)) {
+		$db->exec("ALTER TABLE gsi_items ADD COLUMN special_text TEXT NOT NULL DEFAULT ''");
 	}
 
 	// Migration: add enable_price to existing installs that predate this feature
@@ -615,6 +619,7 @@ function gsi_render_item($item, $images, $layout, $group_image_side, $enable_pri
 	$link_url   = gsi_item_link_url($item);
 	$link_label = $item['link_label'] !== '' ? htmlspecialchars($item['link_label']) : i18n_r('gs_items/lang_More_Info');
 	$is_special = (int)$item['is_special'];
+	$badge_text = !empty($item['special_text']) ? $item['special_text'] : i18n_r('gs_items/lang_Special');
 	$is_modal   = ($item['link_type'] === 'modal');
 	$splide_id  = 'gsi-splide-' . $item_id;
 
@@ -654,7 +659,9 @@ function gsi_render_item($item, $images, $layout, $group_image_side, $enable_pri
 			<span class="gsi-special-group-label"><?= htmlspecialchars($item['_group_label']) ?></span>
 			<?php endif ?>
 			<?php if ($is_special): ?>
-			<span class="gsi-special-badge"><?= i18n_r('gs_items/lang_Special') ?></span>
+			<div class="gsi-special-block">
+				<span class="gsi-special-badge"><?= htmlspecialchars($badge_text) ?></span>
+			</div>
 			<?php endif ?>
 			<h3 class="gsi-item-title"><?= htmlspecialchars($item['title']) ?></h3>
 			<?php if ($item['description'] !== ''): ?>
@@ -849,6 +856,7 @@ function gsi_handle_ajax($action) {
 			$link_label  = trim(strip_tags($_POST['link_label'] ?? ''));
 			$modal_description = trim($_POST['modal_description'] ?? '');
 			$is_special  = empty($_POST['is_special']) ? 0 : 1;
+			$special_text = trim(strip_tags($_POST['special_text'] ?? ''));
 			$image_side  = in_array($_POST['image_side'] ?? '', ['left','right']) ? $_POST['image_side'] : '';
 			if (!$title)	{ echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Title_Req')]); exit; }
 			if (!$group_id) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Group_Req')]); exit; }
@@ -863,7 +871,7 @@ function gsi_handle_ajax($action) {
 			$new_price = array_key_exists('new_price', $_POST) ? trim(strip_tags($_POST['new_price'])) : ($existing_item['new_price'] ?? '');
 			$db = gsi_db();
 			if ($id) {
-				$stmt = $db->prepare("UPDATE gsi_items SET title=:t,description=:d,link_type=:lt,link_page=:lp,link_url=:lu,link_label=:ll,modal_description=:md,is_special=:sp,image_side=:is,price=:pr,new_price=:np,updated=strftime('%s','now') WHERE id=:id");
+				$stmt = $db->prepare("UPDATE gsi_items SET title=:t,description=:d,link_type=:lt,link_page=:lp,link_url=:lu,link_label=:ll,modal_description=:md,is_special=:sp,special_text=:st,image_side=:is,price=:pr,new_price=:np,updated=strftime('%s','now') WHERE id=:id");
 				$stmt->bindValue(':t',  $title,	   SQLITE3_TEXT);
 				$stmt->bindValue(':d',  $description, SQLITE3_TEXT);
 				$stmt->bindValue(':lt', $link_type,   SQLITE3_TEXT);
@@ -872,6 +880,7 @@ function gsi_handle_ajax($action) {
 				$stmt->bindValue(':ll', $link_label,  SQLITE3_TEXT);
 				$stmt->bindValue(':md', $modal_description, SQLITE3_TEXT);
 				$stmt->bindValue(':sp', $is_special,  SQLITE3_INTEGER);
+				$stmt->bindValue(':st', $special_text, SQLITE3_TEXT);
 				$stmt->bindValue(':is', $image_side,  SQLITE3_TEXT);
 				$stmt->bindValue(':pr', $price,	   SQLITE3_TEXT);
 				$stmt->bindValue(':np', $new_price,   SQLITE3_TEXT);
@@ -879,7 +888,7 @@ function gsi_handle_ajax($action) {
 				$stmt->execute();
 			} else {
 				$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_items WHERE group_id=" . (int)$group_id) + 1;
-				$stmt = $db->prepare("INSERT INTO gsi_items (group_id,title,description,link_type,link_page,link_url,link_label,modal_description,is_special,image_side,price,new_price,sort_order) VALUES (:gid,:t,:d,:lt,:lp,:lu,:ll,:md,:sp,:is,:pr,:np,:so)");
+				$stmt = $db->prepare("INSERT INTO gsi_items (group_id,title,description,link_type,link_page,link_url,link_label,modal_description,is_special,special_text,image_side,price,new_price,sort_order) VALUES (:gid,:t,:d,:lt,:lp,:lu,:ll,:md,:sp,:st,:is,:pr,:np,:so)");
 				$stmt->bindValue(':gid', $group_id,   SQLITE3_INTEGER);
 				$stmt->bindValue(':t',   $title,	  SQLITE3_TEXT);
 				$stmt->bindValue(':d',   $description,SQLITE3_TEXT);
@@ -889,6 +898,7 @@ function gsi_handle_ajax($action) {
 				$stmt->bindValue(':ll',  $link_label, SQLITE3_TEXT);
 				$stmt->bindValue(':md',  $modal_description, SQLITE3_TEXT);
 				$stmt->bindValue(':sp',  $is_special, SQLITE3_INTEGER);
+				$stmt->bindValue(':st',  $special_text, SQLITE3_TEXT);
 				$stmt->bindValue(':is',  $image_side, SQLITE3_TEXT);
 				$stmt->bindValue(':pr',  $price,	  SQLITE3_TEXT);
 				$stmt->bindValue(':np',  $new_price,  SQLITE3_TEXT);

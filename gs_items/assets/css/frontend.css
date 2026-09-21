@@ -247,6 +247,8 @@ button.gsi-item-link {
 }
 
 /* ── Special badge ────────────────────────────────────────────────────────── */
+.gsi-special-block{ text-align:right;}
+
 .gsi-special-badge {
 	display: inline-flex;
 	align-items: center;
@@ -262,7 +264,7 @@ button.gsi-item-link {
 	letter-spacing: .05em;
 	align-self: flex-start;
 }
-.gsi-special-badge::before {
+.gsi-special-badge::before, .gsi-special-badge::after {
 	content: '★';
 	font-size: .8em;
 }

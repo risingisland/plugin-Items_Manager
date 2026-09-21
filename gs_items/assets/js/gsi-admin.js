@@ -7,6 +7,7 @@ var GSI_GROUP_ENABLE_PRICE = _appData ? parseInt(_appData.dataset.groupEnablePri
 var GSI_UPLOAD_URL = _appData ? _appData.dataset.uploadUrl : '';
 var GSI_DEFAULT_DESC		= _appData ? (_appData.dataset.defaultDesc || '') : '';
 var GSI_DEFAULT_MODAL_DESC = _appData ? (_appData.dataset.defaultModalDesc || '') : '';
+var GSI_DEFAULT_SPECIAL_TEXT = (typeof LANG !== 'undefined' && LANG.lang_js_Special) ? LANG.lang_js_Special : 'Special';
 
 // ── Toast ──────────────────────────────────────────────────────────────────────
 function gsiToast(msg, type) {
@@ -182,6 +183,7 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 	var linkUrl   = v.link_url   || '';
 	var linkLabel = v.link_label || '';
 	var isSpecial = v.is_special ? 'checked' : '';
+	var specialText = v.special_text || '';
 	var itemSide  = v.image_side || '';
 
 	var priceHtml = '';
@@ -234,8 +236,12 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 	return '<div class="gsi-item-form" data-item-id="'+(v.id||0)+'" data-group-id="'+groupId+'" data-group-layout="'+groupLayout+'">'
 		+'<div class="gsi-modal-form-grid">'
 		+'<div class="gsi-field"><label>Title <span class="gsi-req">*</span></label><input type="text" id="gsi-item-title" value="'+gsiEsc(v.title||'')+'" placeholder="'+LANG.lang_js_Item_Title_Ph+'" autofocus></div>'
-		+'<div class="gsi-field gsi-field-check" style="padding-top:1.6rem"><label class="gsi-check-label"><input type="checkbox" id="gsi-item-special" '+isSpecial+'> '+LANG.lang_js_Mark_Special+'</label>'
-		+'<p class="gsi-field-hint" style="margin:.3rem 0 0 1.5rem">'+LANG.lang_js_Special_Hint+'</p></div>'
+		+'<div class="gsi-field gsi-field-check" style="padding-top:1.6rem">'
+		+'<label class="gsi-check-label"><input type="checkbox" id="gsi-item-special" '+isSpecial+'> '+LANG.lang_js_Mark_Special+' <span class="gsi-field-hint">'+LANG.lang_js_Special_Hint+'</span></label>'
+		+'<div id="gsi-item-special-text-wrap" style="margin-top:.4rem;'+(v.is_special?'':'display:none;')+'">'
+		+'<input type="text" id="gsi-item-special-text" value="'+gsiEsc(specialText)+'" placeholder="'+gsiEsc(GSI_DEFAULT_SPECIAL_TEXT)+'" style="font-size:0.85rem;padding:0.35rem 0.5rem;width:100%;box-sizing:border-box;">'
+		+'</div>'
+		+'</div>'
 		+'</div>'
 		+'<div class="gsi-field gsi-desc-wrap">'
 		+'<label>'+LANG.lang_js_Description+descDefaultBtn+'</label>'
@@ -401,6 +407,19 @@ function gsiInitItemForm(item) {
 		gsiApplyCustomButtonIcon(modalDescEl.closest('.gsi-modal-desc-wrap'));
 	}
 
+	// Toggle special text field visibility
+	var specialCheckbox = document.getElementById('gsi-item-special');
+	var specialTextWrap = document.getElementById('gsi-item-special-text-wrap');
+	if (specialCheckbox && specialTextWrap) {
+		specialCheckbox.addEventListener('change', function() {
+			specialTextWrap.style.display = this.checked ? '' : 'none';
+			if (this.checked) {
+				var txtInput = document.getElementById('gsi-item-special-text');
+				if (txtInput) txtInput.focus();
+			}
+		});
+	}
+
 	var grid = document.getElementById('gsi-images-grid');
 	if (grid) gsiInitImageSort(grid);
 
@@ -531,6 +550,8 @@ function gsiSaveItem() {
 	var linkLabel = linkLblEl  ? linkLblEl.value  : '';
 	var specialEl = document.getElementById('gsi-item-special');
 	var isSpecial = specialEl && specialEl.checked ? 1 : 0;
+	var specialTextEl = document.getElementById('gsi-item-special-text');
+	var specialText = specialTextEl ? specialTextEl.value.trim() : '';
 	var sideEl	= document.querySelector('.gsi-item-form input[name="gsi_item_side"]:checked');
 	var imageSide = sideEl ? sideEl.value : '';
 	if (!title) { gsiToast(LANG.lang_js_Title_Req, 'err'); return; }
@@ -539,7 +560,8 @@ function gsiSaveItem() {
 	var params = {
 		id:itemId, group_id:groupId, title:title, description:desc,
 		link_type:linkType, link_page:linkPage, link_url:linkUrl,
-		link_label:linkLabel, modal_description:modalDesc, is_special:isSpecial, image_side:imageSide
+		link_label:linkLabel, modal_description:modalDesc, is_special:isSpecial, 
+		special_text:specialText, image_side:imageSide
 	};
 	var priceEl	= document.getElementById('gsi-item-price');
 	var newPriceEl = document.getElementById('gsi-item-new-price');
