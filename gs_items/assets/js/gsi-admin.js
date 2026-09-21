@@ -466,19 +466,37 @@ function gsiUpdateImageTitle(id, title) {
 }
 
 function gsiGetEditorContent(el) {
-	if (!el) return '';
-	var inst = el._autumnNoteInstance;
-	if (inst) {
-		if (typeof inst.getContent === 'function') return inst.getContent();
-		if (typeof inst.getHTML === 'function') return inst.getHTML();
-		if (typeof inst.value !== 'undefined') return inst.value;
-	}
-	var parent = el.parentElement;
-	if (parent) {
-		var editable = parent.querySelector('[contenteditable="true"]');
-		if (editable) return editable.innerHTML;
-	}
-	return el.value || el.innerHTML || '';
+    if (!el) return '';
+    var inst = el._autumnNoteInstance;
+    var parent = el.closest('.gsi-field') || el.parentElement;
+
+    if (parent) {
+        // 1. Check if the editor is currently toggled into Code/Source view
+        var isCodeView = parent.querySelector('.codeview, .source, [class*="codeview"], [class*="source"]') !== null
+            || (inst && (inst.isCodeView || inst.isSourceView));
+
+        if (isCodeView) {
+            // In code view, extract directly from the source textarea or pre tag
+            var codeEl = parent.querySelector('textarea:not(#gsi-item-desc):not(#gsi-item-modal-desc), pre, .an-source');
+            if (codeEl) {
+                return codeEl.value || codeEl.textContent || '';
+            }
+        }
+    }
+
+    // 2. Standard WYSIWYG extraction
+    if (inst) {
+        if (typeof inst.getContent === 'function') return inst.getContent();
+        if (typeof inst.getHTML === 'function') return inst.getHTML();
+        if (typeof inst.value !== 'undefined') return inst.value;
+    }
+
+    if (parent) {
+        var editable = parent.querySelector('[contenteditable="true"]');
+        if (editable) return editable.innerHTML;
+    }
+
+    return el.value || el.innerHTML || '';
 }
 
 // ── Insert a group's default content into an item's Description / Modal ────────
