@@ -367,7 +367,7 @@
 }
 .gsi-code:hover { background: #e9ecf1; border-color: #c7d7fb; }
 .gsi-code-php { color: var(--blue); }
-.gsi-code-inline { font-family: monospace; font-size: .82em; background: #f4f6f9; border: 1px solid #e5e7eb; border-radius: 3px; padding: .1rem .3rem; color:#5AE05A;}
+.gsi-code-inline { font-family: monospace; font-size: .82em; background: #f4f6f9; border: 1px solid #e5e7eb; border-radius: 3px; padding: .1rem .3rem; color:#009900;}
 
 /* ── Info box ─────────────────────────────────────────────────────────────── */
 .gsi-info-box {
