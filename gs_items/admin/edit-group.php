@@ -145,29 +145,33 @@ $image_side = $group['image_side'] ?? 'left';
 
 	<div class="gsi-field">
 		<label for="gsi-group-desc"><?= i18n_r('gs_items/lang_Description') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Desc_Hint') ?></span></label>
-		<textarea id="gsi-group-desc" rows="2" placeholder="Internal notes about this group…"><?= htmlspecialchars($group['description'] ?? '') ?></textarea>
+		<textarea id="gsi-group-desc" rows="2" placeholder="Internal notes about this group…" style="color:#666"><?= htmlspecialchars($group['description'] ?? '') ?></textarea>
 	</div>
 
-	<div class="gsi-field">
-		<label for="gsi-group-default-desc"><?= i18n_r('gs_items/lang_Default_Item_Description') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Default_Item_Description_Hint') ?></span></label>
-		<textarea id="gsi-group-default-desc" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="&lt;p class=&quot;item-body&quot;&gt;Intro content&lt;/p&gt;"><?= htmlspecialchars($group['default_description'] ?? '') ?></textarea>
+	<div class="gsi-form-row-2">
+		<div class="gsi-field">
+			<label for="gsi-group-default-desc"><?= i18n_r('gs_items/lang_Default_Item_Description') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Default_Item_Description_Hint') ?></span></label>
+			<textarea id="gsi-group-default-desc" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="&lt;p class=&quot;item-body&quot;&gt;Intro content&lt;/p&gt;"><?= htmlspecialchars($group['default_description'] ?? '') ?></textarea>
+		</div>
+
+		<div class="gsi-field">
+			<label for="gsi-group-default-modal-desc"><?= i18n_r('gs_items/lang_Default_Modal_Description') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Default_Modal_Description_Hint') ?></span></label>
+			<textarea id="gsi-group-default-modal-desc" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="&lt;h3&gt;Your Title&lt;/h3&gt;&#10;&lt;p class=&quot;item-body&quot;&gt;Your content&lt;/p&gt;&#10;&lt;span class=&quot;offer&quot;&gt;€5.99&lt;/span&gt;"><?= htmlspecialchars($group['default_modal_description'] ?? '') ?></textarea>
+		</div>
 	</div>
 
-	<div class="gsi-field">
-		<label for="gsi-group-default-modal-desc"><?= i18n_r('gs_items/lang_Default_Modal_Description') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Default_Modal_Description_Hint') ?></span></label>
-		<textarea id="gsi-group-default-modal-desc" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="&lt;h3&gt;Your Title&lt;/h3&gt;&#10;&lt;p class=&quot;item-body&quot;&gt;Your content&lt;/p&gt;&#10;&lt;span class=&quot;offer&quot;&gt;€5.99&lt;/span&gt;"><?= htmlspecialchars($group['default_modal_description'] ?? '') ?></textarea>
-	</div>
-
-	<div class="gsi-field">
-		<label for="gsi-group-custom-css"><?= i18n_r('gs_items/lang_Custom_CSS') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Custom_CSS_Hint') ?></span></label>
-		<textarea id="gsi-group-custom-css" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="#<?= htmlspecialchars(($group['slug'] ?? '') ?: 'group-slug') ?> .gsi-item-title { color: #2764e7; }"><?= htmlspecialchars($group['custom_css'] ?? '') ?></textarea>
-		<p class="gsi-field-hint" style="margin:.3rem 0 0"><?= i18n_r('gs_items/lang_Custom_CSS_Scope') ?> <code class="gsi-code-inline">#<?= htmlspecialchars(($group['slug'] ?? '') ?: 'group-slug') ?></code></p>
-	</div>
-	
-	<div class="gsi-field">
-		<label for="gsi-group-custom-js"><?= i18n_r('gs_items/lang_Custom_JS') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Custom_JS_Hint') ?></span></label>
-		<textarea id="gsi-group-custom-js" name="custom_js" rows="4" style="font-family:monospace;font-size:.85rem" placeholder="console.log('Group #<?= htmlspecialchars(($group['slug'] ?? '') ?: 'group-slug') ?> loaded');"><?= htmlspecialchars($group['custom_js'] ?? '') ?></textarea>
-		<p class="gsi-field-hint" style="margin:.3rem 0 0"><?= i18n_r('gs_items/lang_Custom_JS_Scope') ?></p>
+	<div class="gsi-form-row-2">
+		<div class="gsi-field">
+			<label for="gsi-group-custom-css"><?= i18n_r('gs_items/lang_Custom_CSS') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Custom_CSS_Hint') ?></span></label>
+			<textarea id="gsi-group-custom-css" rows="4" style="font-family:monospace;font-size:.85rem;color:#009900;" placeholder="#<?= htmlspecialchars(($group['slug'] ?? '') ?: 'group-slug') ?> .gsi-item-title { color: #2764e7; }"><?= htmlspecialchars($group['custom_css'] ?? '') ?></textarea>
+			<p class="gsi-field-hint" style="margin:.3rem 0 0"><?= i18n_r('gs_items/lang_Custom_CSS_Scope') ?> <code class="gsi-code-inline">#<?= htmlspecialchars(($group['slug'] ?? '') ?: 'group-slug') ?></code></p>
+		</div>
+		
+		<div class="gsi-field">
+			<label for="gsi-group-custom-js"><?= i18n_r('gs_items/lang_Custom_JS') ?> <span class="gsi-field-hint"><?= i18n_r('gs_items/lang_Custom_JS_Hint') ?></span></label>
+			<textarea id="gsi-group-custom-js" name="custom_js" rows="4" style="font-family:monospace;font-size:.85rem;color:#0066FF;" placeholder="console.log('Group #<?= htmlspecialchars(($group['slug'] ?? '') ?: 'group-slug') ?> loaded');"><?= htmlspecialchars($group['custom_js'] ?? '') ?></textarea>
+			<p class="gsi-field-hint" style="margin:.3rem 0 0"><?= i18n_r('gs_items/lang_Custom_JS_Scope') ?></p>
+		</div>
 	</div>
 
 	<div class="gsi-field gsi-field-check">

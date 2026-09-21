@@ -715,5 +715,6 @@
 	flex: 1 1 auto !important;
 	overflow-y: hidden;
 	min-height:220px !important;
+	color:#0066FF;
 }
 .an-color-popup {z-index: 9500 !important;}
