@@ -175,6 +175,14 @@ if (
 	!empty($_REQUEST['gsi_action']) &&
 	isset($_GET['id']) && $_GET['id'] === GSI_SLUG
 ) {
+	// Verify that the user has an active, valid admin session
+	if (!function_exists('cookie_check') || !cookie_check()) {
+		header('Content-Type: application/json; charset=UTF-8');
+		http_response_code(403);
+		echo json_encode(['ok' => false, 'msg' => 'Unauthorized access.']);
+		exit;
+	}
+
 	gsi_handle_ajax($_REQUEST['gsi_action']);
 	exit;
 }
