@@ -3,7 +3,7 @@
 /*
 Plugin Name: Items Manager
 Description: Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)
-Version: 1.6
+Version: 1.7
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -26,7 +26,7 @@ define('GSI_THUMB_URL',  $SITEURL . 'data/thumbs/');
 register_plugin(
 	GSI_SLUG,
 	'Items Manager',
-	'1.6',
+	'1.7',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)',
@@ -435,19 +435,62 @@ function gsi_price_discount_percent($price_str, $new_price_str) {
 	return (int)round((($price - $new) / $price) * 100);
 }
 
-// Return list of image files from GS uploads directory, including subfolders
-// Build thumbnail URL for a filename. Falls back to full-size if thumb doesn't exist.
-function gsi_thumb_url($filename) {
-	$parts    = explode('/', $filename);
-	$basename = array_pop($parts);
-	$subdir   = count($parts) ? implode('/', $parts) . '/' : '';
-	$thumb_file = GSI_THUMB_DIR . $subdir . 'thumbnail.' . $basename;
-	if (file_exists($thumb_file)) {
-		return GSI_THUMB_URL . implode('/', array_map('rawurlencode', explode('/', $subdir . 'thumbnail.' . $basename)));
-	}
-	return GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $filename)));
+function gsi_encode_path($path) {
+	return implode('/', array_map('rawurlencode', explode('/', (string)$path)));
+}
+function gsi_image_url($filename) {
+	return GSI_UPLOAD_URL . gsi_encode_path($filename);
 }
 
+// Return list of image files
+function gsi_resolve_folder($folder) {
+	$folder = trim(str_replace('\\', '/', (string)$folder), '/');
+	if ($folder === '') return '';
+	if (strpos($folder, "\0") !== false) return false;
+	foreach (explode('/', $folder) as $seg) {
+		if ($seg === '' || $seg === '.' || $seg === '..') return false;
+	}
+	$root = realpath(GSI_UPLOAD_DIR);
+	$dir  = realpath(GSI_UPLOAD_DIR . $folder);
+	if (!$root || !$dir || !is_dir($dir)) return false;
+	if (strpos($dir, $root . DIRECTORY_SEPARATOR) !== 0) return false;
+	return $folder;
+}
+
+// Generate the standard thumbnail
+function gsi_generate_thumb($dir, $name) {
+	static $loaded = false;
+	if (!$loaded) {
+		$imgmanip = GSADMININCPATH . 'imagemanipulation.php';
+		if (!file_exists($imgmanip)) return false;
+		require_once($imgmanip);
+		$loaded = true;
+	}
+	if (!function_exists('genStdThumb')) return false;
+	try {
+		@genStdThumb($dir, $name);
+	} catch (\Throwable $e) {
+		return false;
+	}
+	return true;
+}
+// Build thumbnail URL for a filename.
+function gsi_thumb_url($filename, $generate = false) {
+	$parts     = explode('/', $filename);
+	$basename  = array_pop($parts);
+	$subdir    = count($parts) ? implode('/', $parts) . '/' : '';
+	$thumb_rel = $subdir . 'thumbnail.' . $basename;
+
+	if ($generate && !file_exists(GSI_THUMB_DIR . $thumb_rel) && file_exists(GSI_UPLOAD_DIR . $filename)) {
+		gsi_generate_thumb($subdir, $basename);
+	}
+	if (file_exists(GSI_THUMB_DIR . $thumb_rel)) {
+		return GSI_THUMB_URL . gsi_encode_path($thumb_rel);
+	}
+	return gsi_image_url($filename);
+}
+
+// Return list of image files
 function gsi_get_upload_images() {
 	$images  = [];
 	$allowed = ['jpg','jpeg','png','gif','webp'];
@@ -466,7 +509,8 @@ function gsi_get_upload_images() {
 				if (!in_array($ext, $allowed)) continue;
 				$images[] = [
 					'filename' => $path,
-					'url'	  => GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $path))),
+					'url'	  => gsi_image_url($path),
+					'thumb'	=> gsi_thumb_url($path),
 					'folder'   => $rel ?: '',
 					'basename' => $file,
 				];
@@ -954,7 +998,7 @@ function gsi_handle_ajax($action) {
 			$ext	 = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 			if (!in_array($ext, $allowed)) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Invalid_File')]); exit; }
 			if (!file_exists(GSI_UPLOAD_DIR . $filename)) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_File_Not_Found')]); exit; }
-			$url  = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $filename)));
+			$url  = gsi_image_url($filename);
 			$db   = gsi_db();
 			$max  = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_images WHERE item_id=" . $item_id) + 1;
 			$stmt = $db->prepare("INSERT INTO gsi_images (item_id,filename,sort_order) VALUES (:iid,:fn,:so)");
@@ -962,12 +1006,12 @@ function gsi_handle_ajax($action) {
 			$stmt->bindValue(':fn',  $filename, SQLITE3_TEXT);
 			$stmt->bindValue(':so',  $max,	  SQLITE3_INTEGER);
 			$stmt->execute();
-			echo json_encode(['ok'=>true,'id'=>$db->lastInsertRowID(),'filename'=>$filename,'url'=>$url]);
+			echo json_encode(['ok'=>true,'id'=>$db->lastInsertRowID(),'filename'=>$filename,'url'=>$url,'thumb'=>gsi_thumb_url($filename, true)]);
 			exit;
 		}
 
 		case 'upload_image': {
-			// Upload a new image directly to GS uploads folder
+			// Upload a new image
 			$item_id = (int)($_POST['item_id'] ?? 0);
 			if (!$item_id) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_No_Item_ID')]); exit; }
 			if (empty($_FILES['image'])) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_No_File')]); exit; }
@@ -976,6 +1020,10 @@ function gsi_handle_ajax($action) {
 			$mime		 = mime_content_type($file['tmp_name']);
 			if (!in_array($mime, $allowed_mime)) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_File_Type')]); exit; }
 			if ($file['size'] > 5 * 1024 * 1024) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_File_Size')]); exit; }
+			$subfolder = gsi_resolve_folder($_POST['folder'] ?? '');
+			if ($subfolder === false) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Upload')]); exit; }
+			$dir_rel	 = $subfolder !== '' ? $subfolder . '/' : '';   // '' or 'sub/dir/'
+			$target_dir = GSI_UPLOAD_DIR . $dir_rel;
 			$ext	  = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 			$safe_ext = in_array($ext, ['jpg','jpeg','png','gif','webp']) ? $ext : 'jpg';
 			// Sanitise original filename: lowercase, replace spaces/special chars with hyphens
@@ -985,28 +1033,24 @@ function gsi_handle_ajax($action) {
 			$base     = $base ?: 'image';
 			$filename = $base . '.' . $safe_ext;
 			// Handle filename collisions — append -1, -2 etc. if file already exists
-			if (file_exists(GSI_UPLOAD_DIR . $filename)) {
+			if (file_exists($target_dir . $filename)) {
 				$i = 1;
-				while (file_exists(GSI_UPLOAD_DIR . $base . '-' . $i . '.' . $safe_ext)) { $i++; }
+				while (file_exists($target_dir . $base . '-' . $i . '.' . $safe_ext)) { $i++; }
 				$filename = $base . '-' . $i . '.' . $safe_ext;
 			}
-			$dest	 = GSI_UPLOAD_DIR . $filename;
+			$dest	 = $target_dir . $filename;
 			if (!move_uploaded_file($file['tmp_name'], $dest)) { echo json_encode(['ok'=>false,'msg'=>i18n_r('gs_items/lang_err_Upload')]); exit; }
-			// Generate thumbnail the same way GS upload.php does, but using absolute path
-			// since relative require inside genStdThumb fails from plugin context
-			$imgmanip = GSADMININCPATH . 'imagemanipulation.php';
-			if (file_exists($imgmanip)) {
-				require_once($imgmanip);
-				genStdThumb('', $filename);
-			}
+			// Generate the thumbnail
+			gsi_generate_thumb($dir_rel, $filename);
+			$rel_filename = $dir_rel . $filename;
 			$db  = gsi_db();
 			$max = $db->querySingle("SELECT COALESCE(MAX(sort_order),0) FROM gsi_images WHERE item_id=" . $item_id) + 1;
 			$stmt = $db->prepare("INSERT INTO gsi_images (item_id,filename,sort_order) VALUES (:iid,:fn,:so)");
 			$stmt->bindValue(':iid', $item_id,  SQLITE3_INTEGER);
-			$stmt->bindValue(':fn',  $filename, SQLITE3_TEXT);
+			$stmt->bindValue(':fn',  $rel_filename, SQLITE3_TEXT);
 			$stmt->bindValue(':so',  $max,	  SQLITE3_INTEGER);
 			$stmt->execute();
-			echo json_encode(['ok'=>true,'id'=>$db->lastInsertRowID(),'filename'=>$filename,'url'=>GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $filename)))]);
+			echo json_encode(['ok'=>true,'id'=>$db->lastInsertRowID(),'filename'=>$rel_filename,'url'=>gsi_image_url($rel_filename),'thumb'=>gsi_thumb_url($rel_filename)]);
 			exit;
 		}
 
@@ -1056,7 +1100,8 @@ function gsi_handle_ajax($action) {
 			if (!$item) { echo json_encode(['ok'=>false]); exit; }
 			$images = gsi_get_images($id);
 			foreach ($images as &$img) { 
-				$img['url'] = GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $img['filename'])));
+				$img['url'] = gsi_image_url($img['filename']);
+				$img['thumb'] = gsi_thumb_url($img['filename'], true);
 				$img['title'] = $img['title'] ?? '';
 			}
 			unset($img);

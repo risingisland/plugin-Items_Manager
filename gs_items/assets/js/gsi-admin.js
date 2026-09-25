@@ -207,7 +207,7 @@ function gsiItemForm(item, groupId, groupLayout, pages, enablePrice) {
 
 	var imageCards = (v.images||[]).map(function(img) {
 		return '<div class="gsi-img-card" data-img-id="'+img.id+'">' +
-			'<img src="'+gsiEsc(img.url)+'" alt="">' +
+			'<img src="'+gsiEsc(img.thumb||img.url)+'" alt="">' +
 			'<input type="text" class="gsi-img-title-input" value="'+gsiEsc(img.title||'')+'" placeholder="'+LANG.lang_js_Image_Title+'" data-img-id="'+img.id+'" onchange="gsiUpdateImageTitle('+img.id+', this.value)">' +
 			'<button class="gsi-img-del" onclick="gsiDeleteImage('+img.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button>' +
 			'</div>';
@@ -694,7 +694,7 @@ function gsiFbRenderGrid() {
 	});
 	images.forEach(function(img) {
 		html += '<div class="gsi-fb-img" onclick="gsiFbSelect(\''+gsiEsc(img.filename)+'\',\''+gsiEsc(img.url)+'\')" title="'+gsiEsc(img.filename)+'">'
-			+'<img src="'+gsiEsc(img.url)+'" alt="'+gsiEsc(img.basename)+'" loading="lazy">'
+			+'<img src="'+gsiEsc(img.thumb||img.url)+'" alt="'+gsiEsc(img.basename)+'" loading="lazy">'
 			+'<span class="gsi-fb-name">'+gsiEsc(img.basename)+'</span>'
 			+'</div>';
 	});
@@ -722,7 +722,7 @@ function gsiFbSelect(filename, url) {
 			var grid = document.getElementById('gsi-images-grid');
 			grid.insertAdjacentHTML('beforeend',
 				'<div class="gsi-img-card" data-img-id="'+d.id+'">' +
-				'<img src="'+gsiEsc(d.url)+'" alt="">' +
+				'<img src="'+gsiEsc(d.thumb||d.url)+'" alt="">' +
 				'<input type="text" class="gsi-img-title-input" value="" placeholder="'+LANG.lang_js_Image_Title+'" data-img-id="'+d.id+'" onchange="gsiUpdateImageTitle('+d.id+', this.value)">' +
 				'<button class="gsi-img-del" onclick="gsiDeleteImage('+d.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button>' +
 				'</div>'
@@ -743,7 +743,7 @@ function gsiFbUpload(files) {
 	var done = 0;
 	prog.style.display=''; prog.textContent=LANG.lang_js_Uploading+' 0 / '+arr.length+'\u2026';
 	arr.forEach(function(file) {
-		var fd = new FormData(); fd.append('item_id',itemId); fd.append('image',file);
+		var fd = new FormData(); fd.append('item_id',itemId); fd.append('folder',_fbFolder); fd.append('image',file);
 		fetch(GSI_AJAX+'upload_image',{method:'POST',body:fd}).then(function(r){ return r.json(); }).then(function(d) {
 			done++;
 			prog.textContent=LANG.lang_js_Uploading+' '+done+' / '+arr.length+'\u2026';
@@ -753,7 +753,7 @@ function gsiFbUpload(files) {
 				if (grid) {
 					grid.insertAdjacentHTML('beforeend',
 						'<div class="gsi-img-card" data-img-id="'+d.id+'">' +
-						'<img src="'+gsiEsc(d.url)+'" alt="">' +
+						'<img src="'+gsiEsc(d.thumb||d.url)+'" alt="">' +
 						'<input type="text" class="gsi-img-title-input" value="" placeholder="'+LANG.lang_js_Image_Title+'" data-img-id="'+d.id+'" onchange="gsiUpdateImageTitle('+d.id+', this.value)">' +
 						'<button class="gsi-img-del" onclick="gsiDeleteImage('+d.id+',this)" title="'+LANG.lang_js_Remove+'">\u2715</button>' +
 						'</div>'

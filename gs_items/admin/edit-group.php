@@ -267,7 +267,12 @@ $image_side = $group['image_side'] ?? 'left';
 	<?php foreach ($items as $it):
 		$images	= gsi_get_images($it['id']);
 		$img_count = count($images);
-		$thumb	 = $img_count > 0 ? GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $images[0]['filename']))) : '';
+		$thumb	 = '';
+		if ($img_count > 0) {
+			$thumb = function_exists('gsi_thumb_url')
+				? gsi_thumb_url($images[0]['filename'], true)
+				: GSI_UPLOAD_URL . implode('/', array_map('rawurlencode', explode('/', $images[0]['filename'])));
+		}
 	?>
 	<div class="gsi-item-row" data-id="<?= $it['id'] ?>">
 		<div class="gsi-item-drag" title="Drag to reorder">
