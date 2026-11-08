@@ -718,3 +718,6 @@
 	color:#0066FF;
 }
 .an-color-popup {z-index: 9500 !important;}
+
+footer{text-align:center; margin-top: 20px;}
+footer a.donate{text-decoration:none !important;}
