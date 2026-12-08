@@ -3,7 +3,7 @@
 /*
 Plugin Name: Items Manager
 Description: Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)
-Version: 1.7
+Version: 1.8
 Author: risingisland
 Author URI: https://ko-fi.com/ericmontgomery
 */
@@ -26,7 +26,7 @@ define('GSI_THUMB_URL',  $SITEURL . 'data/thumbs/');
 register_plugin(
 	GSI_SLUG,
 	'Items Manager',
-	'1.7',
+	'1.8',
 	'risingisland',
 	'https://ko-fi.com/ericmontgomery',
 	'Products & services listing with groups, image carousels, lightbox and flexible layouts. (SQLite3 required)',

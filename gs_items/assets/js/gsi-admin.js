@@ -352,7 +352,8 @@ function gsiInitItemForm(item) {
 		['removeFormatBtn'],
 		[B.alignLeftBtn, B.alignCenterBtn, B.alignRightBtn, B.alignJustifyBtn],
 		[B.ulBtn, B.olBtn, B.checklistBtn, B.indentBtn, B.outdentBtn],
-		[B.emojiBtn],
+		[B.linkBtn, B.videoBtn],
+		[B.hrBtn, B.emojiBtn],
 		[B.codeviewBtn],
 	]);
 
@@ -366,6 +367,7 @@ function gsiInitItemForm(item) {
 		['removeFormatBtn'],
 		[B.alignLeftBtn, B.alignCenterBtn, B.alignRightBtn, B.alignJustifyBtn],
 		[B.ulBtn, B.olBtn, B.checklistBtn, B.indentBtn, B.outdentBtn],
+		[B.linkBtn, B.videoBtn],
 		[B.hrBtn, B.emojiBtn],
 		[B.codeviewBtn],
 	]);
